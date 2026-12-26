@@ -151,7 +151,7 @@
       max-width: 1080px;
       margin: 0 auto;
       padding: 0 24px;
-      height: 64px;
+      height: 72px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -165,11 +165,13 @@
       text-decoration: none;
       color: var(--text-main);
       border-radius: 10px;
+      min-width: 0;
+      flex-shrink: 0;
     }
 
     .brand-icon {
-      width: 34px;
-      height: 34px;
+      width: 40px;
+      height: 40px;
       flex-shrink: 0;
       transition: transform 320ms var(--ease-out-expo);
     }
@@ -185,9 +187,11 @@
     }
 
     .brand-name {
-      font-size: 1.125rem;
+      font-size: 1.375rem;
       font-weight: 800;
       letter-spacing: -0.03em;
+      line-height: 1;
+      white-space: nowrap;
       display: flex;
       align-items: baseline;
       gap: 5px;
@@ -201,36 +205,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background-color: var(--surface-container);
-      border: 1px solid var(--border);
-      font-size: 0.78125rem;
-      font-weight: 500;
-      color: var(--text-muted);
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background-color: var(--success);
-      position: relative;
-    }
-    .status-dot::after {
-      content: "";
-      position: absolute;
-      inset: -3px;
-      border-radius: 50%;
-      border: 1.5px solid var(--success);
-      opacity: 0;
-      animation: statusRipple 2.6s var(--ease-out-expo) infinite;
+      flex-shrink: 0;
     }
 
     .icon-btn {
@@ -238,7 +213,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      height: 38px;
+      height: 40px;
       padding: 0 14px;
       border-radius: 10px;
       background-color: var(--surface-container);
@@ -247,6 +222,8 @@
       font-family: inherit;
       font-size: 0.8125rem;
       font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
       text-decoration: none;
       cursor: pointer;
       transition: background-color 180ms var(--ease-out-expo),
@@ -263,7 +240,7 @@
       transform: scale(0.97);
     }
     .icon-btn.square {
-      width: 38px;
+      width: 40px;
       padding: 0;
     }
 
@@ -1605,11 +1582,6 @@
       0% { transform: translate(0, 0) scale(1); }
       100% { transform: translate(-28px, 22px) scale(1.08); }
     }
-    @keyframes statusRipple {
-      0% { transform: scale(0.9); opacity: 0.65; }
-      70% { transform: scale(1.9); opacity: 0; }
-      100% { transform: scale(1.9); opacity: 0; }
-    }
     @keyframes beamSweep {
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
@@ -1692,16 +1664,45 @@
     @media (max-width: 640px) {
       .header-inner {
         padding: 0 max(16px, env(safe-area-inset-left)) 0 max(16px, env(safe-area-inset-right));
-        height: 58px;
+        height: 68px;
+        gap: 10px;
+      }
+      .brand {
+        gap: 10px;
+      }
+      .brand-icon {
+        width: 38px;
+        height: 38px;
+      }
+      .brand-name {
+        font-size: 1.25rem;
+      }
+      .header-actions {
+        gap: 8px;
       }
       .header-shortcut { display: none; }
-      .status-pill {
-        padding: 6px 10px;
-        font-size: 0.75rem;
+      .pwa-install-btn {
+        height: 38px;
+        padding: 0 12px;
+        font-size: 0.8125rem;
+        gap: 6px;
       }
       .icon-btn.square {
-        width: 42px;
-        height: 42px;
+        width: 38px;
+        height: 38px;
+      }
+      .mode-switch {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .mode-tab {
+        justify-content: center;
+        white-space: nowrap;
+        padding: 8px 10px;
+      }
+      .mode-hint {
+        display: none;
       }
 
       .workspace {
@@ -1870,7 +1871,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .ambient-light-primary, .ambient-light-secondary, .status-dot::after, .resolver-panel.is-loading::before {
+      .ambient-light-primary, .ambient-light-secondary, .resolver-panel.is-loading::before {
         animation: none !important;
       }
       *, *::before, *::after {
@@ -1910,15 +1911,11 @@
       </a>
 
       <div class="header-actions">
-        <div id="engine-status-pill" class="status-pill" aria-label="Estado del servicio: activo" title="Verificando capacidades del servidor...">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="engine-status-text">Motor activo</span>
-        </div>
         <button type="button" id="pwa-install-btn" class="icon-btn pwa-install-btn" title="Instalar NESS Link como app" hidden>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
           </svg>
-          <span>Instalar app</span>
+          <span>Instalar</span>
         </button>
         <button type="button" id="focus-shortcut-btn" class="icon-btn header-shortcut" title="Enfocar barra de enlace (Ctrl+K)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1977,7 +1974,7 @@
               Enlace único
             </button>
             <button type="button" id="mode-batch-btn" class="mode-tab" role="tab" aria-selected="false" aria-controls="batch-panel">
-              Por lotes (Batch)
+              Por lotes
             </button>
           </div>
           <span id="mode-hint" class="mode-hint">Compatible con Compartir en Android</span>
@@ -2809,34 +2806,9 @@
       }
     });
 
-    async function loadEngineStatus() {
-      const pill = document.getElementById('engine-status-pill');
-      const text = document.getElementById('engine-status-text');
-      if (!pill || !text) return;
-      try {
-        const resp = await fetch('/api/status');
-        if (!resp.ok) return;
-        const data = await resp.json();
-        const caps = data?.capabilities || {};
-        const enabled = [];
-        if (caps.yt_dlp) enabled.push('yt-dlp');
-        if (caps.alldebrid) enabled.push('AllDebrid');
-        if (caps.debrid_link) enabled.push('Debrid-Link');
-        if (caps.terabox_cookie) enabled.push('TeraBox');
-        if (enabled.length) {
-          text.textContent = `Activo · ${enabled[0]}`;
-          pill.title = `Capacidades activas: ${enabled.join(', ')}`;
-        } else {
-          text.textContent = 'Motor activo';
-          pill.title = 'Modo serverless estándar';
-        }
-      } catch {}
-    }
-
     renderHosts('all');
     renderHistory();
     updateInputMeta();
-    loadEngineStatus();
 
     /* ==================== Batch Mode ==================== */
     const modeSingleBtn = document.getElementById('mode-single-btn');
