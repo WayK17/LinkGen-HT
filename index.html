@@ -2,7 +2,7 @@
 <html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <meta name="description" content="NESS Link — Extractor de descargas directas veloz y preciso dentro del ecosistema NESS." />
   <title>NESS Link — Extractor de Descargas Directas</title>
@@ -1084,9 +1084,13 @@
                   border-color 180ms var(--ease-out-expo);
     }
     .history-item:hover .history-surface {
-      transform: translateY(-2px);
       background-color: var(--surface-container-high);
       border-color: var(--border-strong);
+    }
+    @media (hover: hover) {
+      .history-item:hover .history-surface {
+        transform: translateY(-2px);
+      }
     }
 
     .history-main {
@@ -1399,7 +1403,7 @@
       border: 0;
     }
 
-    /* Responsive Breakpoints */
+    /* Responsive Breakpoints — Mobile-first native feel */
     @media (max-width: 900px) {
       .workbench-grid {
         grid-template-columns: 1fr;
@@ -1410,17 +1414,165 @@
     }
 
     @media (max-width: 640px) {
-      .header-inner { padding: 0 16px; }
-      .workspace { padding: 28px 16px 48px; gap: 24px; }
-      .status-pill, .header-shortcut { display: none; }
-      .input-row { flex-direction: column; }
-      .primary-btn { width: 100%; }
-      .result-actions { flex-direction: column; }
-      .btn-action { width: 100%; min-height: 44px; }
-      .history-surface { flex-wrap: wrap; }
-      .history-surface .row-actions { width: 100%; justify-content: flex-end; }
-      .toast-region { left: 16px; right: 16px; bottom: 16px; }
-      .toast { width: 100%; }
+      .header-inner {
+        padding: 0 max(16px, env(safe-area-inset-left)) 0 max(16px, env(safe-area-inset-right));
+        height: 58px;
+      }
+      .header-shortcut { display: none; }
+      .status-pill {
+        padding: 6px 10px;
+        font-size: 0.75rem;
+      }
+      .icon-btn.square {
+        width: 42px;
+        height: 42px;
+      }
+
+      .workspace {
+        padding: 20px max(16px, env(safe-area-inset-left)) 40px max(16px, env(safe-area-inset-right));
+        gap: 20px;
+      }
+      .command-stage {
+        gap: 16px;
+      }
+      .hero-head {
+        gap: 12px;
+      }
+      .hero-copy {
+        gap: 6px;
+      }
+      .task-title {
+        font-size: 1.55rem;
+        line-height: 1.15;
+      }
+      .task-desc {
+        font-size: 0.875rem;
+        line-height: 1.48;
+      }
+      .hero-meta-stats {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .mini-stat {
+        justify-content: center;
+        padding: 8px;
+        font-size: 0.725rem;
+        white-space: nowrap;
+        gap: 5px;
+      }
+
+      .resolver-panel,
+      .panel-card,
+      .result-card,
+      .pipeline-card {
+        padding: 16px;
+        border-radius: 16px;
+      }
+
+      .input-row {
+        flex-direction: column;
+        gap: 10px;
+      }
+      .input-shell {
+        padding: 6px 8px 6px 14px;
+      }
+      /* 16px minimum prevents iOS Safari auto-zoom on focus */
+      .link-input,
+      .password-input {
+        font-size: 16px;
+      }
+      .ghost-action {
+        height: 38px;
+        min-width: 40px;
+        padding: 0 12px;
+      }
+      .primary-btn {
+        width: 100%;
+        height: 50px;
+        font-size: 0.96875rem;
+      }
+      .pw-toggle-btn {
+        min-height: 38px;
+        padding: 8px 12px;
+      }
+
+      /* Result card: full width filename without badge squeezing */
+      .result-head {
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 12px;
+      }
+      .result-info {
+        flex: 1 1 calc(100% - 60px);
+      }
+      .result-head > .badge {
+        margin-left: 58px;
+      }
+      .result-actions {
+        flex-direction: column;
+        gap: 8px;
+      }
+      .btn-action {
+        width: 100%;
+        min-height: 46px;
+      }
+
+      /* History rows: clean 50/50 touch button bar */
+      .history-surface {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px;
+      }
+      .history-surface .row-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+      }
+      .row-btn {
+        height: 40px;
+        justify-content: center;
+        font-size: 0.8125rem;
+      }
+      .text-btn {
+        min-height: 36px;
+        padding: 6px 10px;
+      }
+
+      /* Supported hosts: crisp 2-column grid instead of ragged chips */
+      .host-tab {
+        height: 38px;
+        font-size: 0.78125rem;
+      }
+      .hosts-wrap {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .host-chip {
+        width: 100%;
+        min-height: 42px;
+        padding: 9px 12px;
+        justify-content: flex-start;
+      }
+
+      .footer-inner {
+        padding: 18px max(16px, env(safe-area-inset-left)) max(22px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-right));
+        justify-content: center;
+        text-align: center;
+      }
+
+      .toast-region {
+        left: 16px;
+        right: 16px;
+        bottom: max(16px, env(safe-area-inset-bottom));
+      }
+      .toast {
+        width: 100%;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
