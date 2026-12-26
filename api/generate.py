@@ -585,6 +585,30 @@ def mediafile(url):
     except Exception as e:
         raise DirectDownloadLinkException(f"ERROR: {str(e)}") from e
 
+def _extract_mediafire_from_html(html):
+    """Extrae (direct_url, filename) desde un árbol lxml de una página de MediaFire."""
+    filename = ""
+    if fn := html.xpath('//div[@class="dl-info"]//div[@class="filename"]/text()'):
+        filename = fn[0].strip()
+    elif fn := html.xpath('//div[@class="dl-btn-label"]/@title'):
+        filename = fn[0].strip()
+
+    for btn in html.xpath('//a[@id="downloadButton" or @aria-label="Download file"]'):
+        scrambled = btn.attrib.get("data-scrambled-url", "").strip()
+        if scrambled:
+            try:
+                pad = "=" * (-len(scrambled) % 4)
+                decoded = b64decode(scrambled + pad).decode("utf-8", errors="ignore").strip()
+                if decoded.startswith(("http://", "https://", "//")):
+                    return decoded, filename
+            except Exception:
+                pass
+        href = btn.attrib.get("href", "").strip()
+        if href and href != "#" and not href.startswith("javascript:"):
+            return href, filename
+    return None, filename
+
+
 def mediafire(url, session=None):
     if "/folder/" in url:
         return mediafireFolder(url)
@@ -611,7 +635,17 @@ def mediafire(url, session=None):
         parsed_url = urlparse(url)
         url = f"{parsed_url.scheme}://{parsed_url.netloc}{parsed_url.path}"
     try:
-        html = HTML(session.get(url).text)
+        resp = session.get(url)
+        if resp.status_code == 403 or (
+            "Just a moment..." in resp.text and "action=check" in resp.url
+        ):
+            session.close()
+            raise DirectDownloadLinkException(
+                "ERROR: MediaFire solicitó verificación anti-bot (Cloudflare HTTP 403). Ábrelo directamente en tu navegador."
+            )
+        html = HTML(resp.text)
+    except DirectDownloadLinkException:
+        raise
     except Exception as e:
         session.close()
         raise DirectDownloadLinkException(f"ERROR: {e.__class__.__name__}") from e
@@ -632,19 +666,23 @@ def mediafire(url, session=None):
         if html.xpath("//div[@class='passwordPrompt']"):
             session.close()
             raise DirectDownloadLinkException("ERROR: Wrong password.")
-    if not (final_link := html.xpath('//a[@aria-label="Download file"]/@href')):
+    direct_url, filename = _extract_mediafire_from_html(html)
+    if not direct_url:
         if repair_link := html.xpath("//a[@class='retry']/@href"):
             return _repair_download(repair_link[0], session)
+        session.close()
         raise DirectDownloadLinkException(
             "ERROR: No links found in this page Try Again"
         )
-    if final_link[0].startswith("//"):
-        final_url = f"https://{final_link[0][2:]}"
+    if direct_url.startswith("//"):
+        final_url = f"https://{direct_url[2:]}"
         if _password:
             final_url += f"::{_password}"
         return mediafire(final_url, session)
     session.close()
-    return final_link[0]
+    if filename:
+        return {"url": direct_url, "filename": filename}
+    return direct_url
 
 
 def osdn(url):
@@ -2092,6 +2130,132 @@ def swisstransfer(link):
 # ... y así sucesivamente para TODAS las funciones.
 
 # ===============================================================
+def transferit(url):
+    """Extrae enlaces de descarga directa (plaintext) de Transfer.it."""
+    if "::" in url:
+        _password = url.split("::")[-1]
+        url = url.split("::")[-2]
+    else:
+        _password = ""
+
+    m = search(r"transfer\.it/t/([A-Za-z0-9_-]+)", url)
+    if not m:
+        raise DirectDownloadLinkException("ERROR: Enlace de Transfer.it inválido.")
+    xh = m.group(1)
+
+    api_base = "https://g.api.mega.co.nz/cs"
+    headers = {
+        "User-Agent": user_agent,
+        "Referer": "https://transfer.it/",
+        "Origin": "https://transfer.it",
+        "Content-Type": "text/plain;charset=UTF-8",
+    }
+
+    def _b64url_decode(val):
+        if not val or not isinstance(val, str):
+            return ""
+        pad = "=" * (-len(val) % 4)
+        try:
+            return b64decode(val.replace("-", "+").replace("_", "/") + pad).decode(
+                "utf-8", errors="replace"
+            )
+        except Exception:
+            return ""
+
+    def _mega_error_msg(code):
+        errors = {
+            -2: "Argumento inválido en la solicitud a Transfer.it.",
+            -9: "Transferencia no encontrada o expirada.",
+            -11: "Acceso denegado (puede requerir contraseña).",
+            -16: "Transferencia bloqueada o no disponible.",
+            -18: "Transfer.it temporalmente no disponible, intenta de nuevo.",
+        }
+        return errors.get(code, f"Transfer.it devolvió código de error {code}.")
+
+    with Session() as session:
+        session.headers.update(headers)
+        req_id = 1
+
+        def _cs_call(payload, extra_params=None):
+            nonlocal req_id
+            params = {"id": req_id, "v": 3, "domain": "transferit", "bc": 1}
+            if extra_params:
+                params.update(extra_params)
+            req_id += 1
+            try:
+                resp = session.post(api_base, params=params, json=payload, timeout=20)
+                resp.raise_for_status()
+                data = resp.json()
+            except Exception as e:
+                raise DirectDownloadLinkException(
+                    f"ERROR: Fallo al contactar Transfer.it ({e.__class__.__name__})"
+                ) from e
+            if isinstance(data, int):
+                raise DirectDownloadLinkException(f"ERROR: {_mega_error_msg(data)}")
+            if not isinstance(data, list) or not data:
+                raise DirectDownloadLinkException("ERROR: Respuesta vacía de Transfer.it.")
+            first = data[0]
+            if isinstance(first, int):
+                raise DirectDownloadLinkException(f"ERROR: {_mega_error_msg(first)}")
+            return first
+
+        # 1. Obtener metadatos de la transferencia (título / tamaño)
+        xi_req = {"a": "xi", "xh": xh}
+        if _password:
+            xi_req["pw"] = _password
+        info = _cs_call([xi_req])
+        title = _b64url_decode(info.get("t", "")) or xh
+
+        # 2. Listar nodos de la transferencia
+        x_params = {"x": xh}
+        if _password:
+            x_params["pw"] = _password
+        tree = _cs_call([{"a": "f", "c": 1, "r": 1}], extra_params=x_params)
+        nodes = tree.get("f", [])
+        file_nodes = [n for n in nodes if n.get("t") == 0 and n.get("h")]
+        if not file_nodes:
+            raise DirectDownloadLinkException(
+                "ERROR: No se encontraron archivos descargables en esta transferencia."
+            )
+
+        def _get_direct_url(node_handle, filename):
+            res = _cs_call(
+                [{"a": "g", "n": node_handle, "pt": 1, "g": 1, "ssl": 2}],
+                extra_params=x_params,
+            )
+            dl_url = res.get("g")
+            if not isinstance(dl_url, str) or not dl_url.startswith("http"):
+                err = res.get("e")
+                if isinstance(err, int):
+                    raise DirectDownloadLinkException(f"ERROR: {_mega_error_msg(err)}")
+                raise DirectDownloadLinkException(
+                    "ERROR: No se pudo obtener el enlace directo de Transfer.it."
+                )
+            if filename:
+                dl_url = f"{dl_url}/{quote(filename)}"
+            return dl_url
+
+        if len(file_nodes) == 1:
+            node = file_nodes[0]
+            direct_url = _get_direct_url(node["h"], title)
+            return {"url": direct_url, "filename": title}
+
+        details = {"contents": [], "title": title, "total_size": 0, "header": ""}
+        for idx, node in enumerate(file_nodes, start=1):
+            fname = f"{title}_{idx}" if title else node["h"]
+            direct_url = _get_direct_url(node["h"], fname)
+            size = node.get("s", 0) or 0
+            details["total_size"] += size
+            details["contents"].append(
+                {
+                    "filename": fname,
+                    "path": title,
+                    "url": direct_url,
+                }
+            )
+        return details
+
+
 #  FUNCIÓN DESPACHADORA PRINCIPAL (COMPLETA)
 # ===============================================================
 def direct_link_generator(link):
@@ -2099,6 +2263,8 @@ def direct_link_generator(link):
     domain = urlparse(link).hostname
     if not domain:
         raise DirectDownloadLinkException("ERROR: Invalid URL")
+    elif "transfer.it" in domain:
+        return transferit(link)
     elif "yadi.sk" in link or "disk.yandex." in link:
         return yandex_disk(link)
     elif "buzzheavier.com" in domain:

@@ -20,9 +20,15 @@ async function extractMediafireData(mediafireURL) {
 
         const $ = cheerio.load(response.data);
 
-        const directLink = $('#downloadButton').attr('href') || $('.download-button').attr('href');
-        const fileName = $('.dl-info .filename').text().trim();
-        const fileSize = $('.dl-info .file-size').text().trim();
+        const $btn = $('#downloadButton').length ? $('#downloadButton') : $('a[aria-label="Download file"]');
+        let directLink = $btn.attr('data-scrambled-url');
+        if (directLink) {
+            directLink = Buffer.from(directLink, 'base64').toString('utf8').trim();
+        } else {
+            directLink = $btn.attr('href') || $('.download-button').attr('href');
+        }
+        const fileName = $('.dl-info .filename').first().text().trim() || $('.dl-btn-label').attr('title') || '';
+        const fileSize = $('.dl-info .file-size').text().trim() || $('.dl-info .details li').first().find('span').text().trim();
 
         if (directLink && fileName) {
             return { directLink, fileName, fileSize };
