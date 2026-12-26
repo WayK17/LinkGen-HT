@@ -31,7 +31,10 @@ class Config:
     FILELION_API = environ.get("FILELION_API", "")
     STREAMWISH_API = environ.get("STREAMWISH_API", "")
     DEBRID_LINK_API = environ.get("DEBRID_LINK_API", "")
+    ALLDEBRID_API_KEY = environ.get("ALLDEBRID_API_KEY", "")
+    ALLDEBRID_TIMEOUT = int(environ.get("ALLDEBRID_TIMEOUT", "120"))
     INSTADL_API = environ.get("INSTADL_API", "")
+    YTDLP_COOKIES_FILE = environ.get("YTDLP_COOKIES_FILE", "")
 
 PASSWORD_ERROR_MESSAGE = "Este enlace está protegido por contraseña. Por favor, usa el formato: {0}::contraseña"
 user_agent = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:122.0) Gecko/20100101 Firefox/122.0")
@@ -2628,14 +2631,267 @@ def debrid_link(url):
     raise DirectDownloadLinkException("ERROR: Unexpected Debrid-Link response")
 
 
+ALLDEBRID_FRIENDLY_ERRORS = {
+    "AUTH_BAD_APIKEY": "ALLDEBRID_API_KEY inválida.",
+    "AUTH_BLOCKED": "La cuenta de AllDebrid está bloqueada.",
+    "AUTH_USER_BANNED": "La cuenta de AllDebrid está suspendida.",
+    "LINK_HOST_NOT_SUPPORTED": "Servidor no soportado por AllDebrid.",
+    "LINK_HOST_LIMIT_REACHED": "Límite diario de AllDebrid alcanzado para este servidor.",
+    "LINK_HOST_UNAVAILABLE": "Servidor temporalmente no disponible en AllDebrid.",
+    "LINK_DOWN": "El archivo ya no está disponible.",
+    "LINK_PASS_PROTECTED": "Enlace protegido con contraseña.",
+    "LINK_TEMPORARY_UNAVAILABLE": "Enlace temporalmente no disponible.",
+    "LINK_NOT_SUPPORTED": "Enlace no soportado por AllDebrid.",
+    "MAGNET_INVALID_URI": "Enlace magnet inválido.",
+    "MAGNET_TOO_MANY_ACTIVE": "Demasiados magnets activos en AllDebrid.",
+}
+
+
+def _alldebrid_call(session, method, endpoint, params=None, data=None):
+    api_key = (Config.ALLDEBRID_API_KEY or "").strip()
+    if not api_key:
+        raise DirectDownloadLinkException("ERROR: ALLDEBRID_API_KEY no configurada.")
+    req_params = {"agent": "nesslink", "apikey": api_key}
+    if params:
+        req_params.update(params)
+    try:
+        resp = session.request(method, endpoint, params=req_params, data=data, timeout=30)
+        resp.raise_for_status()
+        payload = resp.json()
+    except Exception as e:
+        raise DirectDownloadLinkException(
+            f"ERROR: Fallo de red con AllDebrid ({e.__class__.__name__})"
+        ) from e
+    if not isinstance(payload, dict) or payload.get("status") != "success":
+        err = (payload.get("error") or {}) if isinstance(payload, dict) else {}
+        code = (err.get("code") or "UNKNOWN").strip()
+        msg = ALLDEBRID_FRIENDLY_ERRORS.get(code, err.get("message") or code)
+        raise DirectDownloadLinkException(f"ERROR: AllDebrid — {msg}")
+    return payload.get("data") or {}
+
+
+def alldebrid_resolve(link):
+    """Desbloquea enlaces de hosters o magnets usando AllDebrid API v4."""
+    with Session() as session:
+        session.headers.update({"User-Agent": user_agent})
+
+        if link.lower().startswith("magnet:"):
+            up = _alldebrid_call(
+                session,
+                "POST",
+                "https://api.alldebrid.com/v4/magnet/upload",
+                data=[("magnets[]", link)],
+            )
+            magnets = up.get("magnets") or []
+            if not magnets or "error" in magnets[0]:
+                raise DirectDownloadLinkException("ERROR: AllDebrid no pudo procesar el magnet.")
+            magnet_id = magnets[0].get("id")
+            name = magnets[0].get("name") or "torrent"
+            deadline = time() + max(10, Config.ALLDEBRID_TIMEOUT)
+
+            while True:
+                st = _alldebrid_call(
+                    session,
+                    "POST",
+                    "https://api.alldebrid.com/v4.1/magnet/status",
+                    data=[("id", str(magnet_id))],
+                ).get("magnets")
+                if isinstance(st, list):
+                    st = st[0] if st else {}
+                code = int((st or {}).get("statusCode", 0) or 0)
+                if code == 4:
+                    break
+                if code >= 5:
+                    raise DirectDownloadLinkException(
+                        f"ERROR: AllDebrid magnet falló (código {code})."
+                    )
+                if time() >= deadline:
+                    raise DirectDownloadLinkException(
+                        "ERROR: Tiempo de espera agotado esperando a que AllDebrid descargue el magnet."
+                    )
+                sleep(3)
+
+            files_data = _alldebrid_call(
+                session,
+                "POST",
+                "https://api.alldebrid.com/v4/magnet/files",
+                data=[("id[]", str(magnet_id))],
+            ).get("magnets") or []
+            raw_nodes = (files_data[0].get("files") or []) if files_data else []
+
+            flat = []
+            def _walk_ad(nodes, prefix=""):
+                for node in nodes:
+                    if not isinstance(node, dict):
+                        continue
+                    if isinstance(node.get("e"), list):
+                        _walk_ad(node["e"], f"{prefix}{node.get('n', '')}/")
+                    elif node.get("l"):
+                        flat.append(
+                            {
+                                "filename": node.get("n", "archivo"),
+                                "path": prefix.strip("/"),
+                                "size": int(node.get("s") or 0),
+                                "ad_link": node["l"],
+                            }
+                        )
+            _walk_ad(raw_nodes)
+
+            details = {"contents": [], "title": name, "total_size": 0, "header": ""}
+            for entry in flat:
+                unlocked = _alldebrid_call(
+                    session,
+                    "POST",
+                    "https://api.alldebrid.com/v4/link/unlock",
+                    data=[("link", entry["ad_link"])],
+                )
+                if unlocked.get("link"):
+                    details["contents"].append(
+                        {
+                            "filename": unlocked.get("filename") or entry["filename"],
+                            "path": entry["path"],
+                            "url": unlocked["link"],
+                        }
+                    )
+                    details["total_size"] += int(unlocked.get("filesize") or entry["size"] or 0)
+            if not details["contents"]:
+                raise DirectDownloadLinkException("ERROR: AllDebrid no devolvió archivos descargables.")
+            if len(details["contents"]) == 1:
+                return {
+                    "url": details["contents"][0]["url"],
+                    "filename": details["contents"][0]["filename"],
+                }
+            return details
+
+        data = _alldebrid_call(
+            session,
+            "GET",
+            "https://api.alldebrid.com/v4/link/unlock",
+            params={"link": link},
+        )
+        direct = data.get("link")
+        filename = data.get("filename") or urlparse(link).path.rstrip("/").rsplit("/", 1)[-1] or "archivo"
+        if isinstance(direct, str) and direct:
+            return {"url": direct, "filename": filename}
+
+        streams = data.get("streams") or []
+        contents = []
+        total_size = 0
+        for s in streams:
+            s_url = s.get("link") or s.get("url")
+            if s_url:
+                sz = int(s.get("filesize") or 0)
+                total_size += sz
+                contents.append(
+                    {
+                        "filename": s.get("filename") or f"{filename} ({s.get('quality', 'stream')})",
+                        "path": "",
+                        "url": s_url,
+                    }
+                )
+        if contents:
+            return {"contents": contents, "title": filename, "total_size": total_size, "header": ""}
+        raise DirectDownloadLinkException("ERROR: AllDebrid no devolvió un enlace válido.")
+
+
+def ytdlp_extract(url):
+    """Extractor universal opcional basado en yt-dlp (download=False) para +1000 sitios de video/audio."""
+    try:
+        from yt_dlp import YoutubeDL
+    except ImportError:
+        return None
+
+    opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "skip_download": True,
+        "noplaylist": True,
+        "extract_flat": False,
+        "socket_timeout": 15,
+    }
+    if Config.YTDLP_COOKIES_FILE and ospath.isfile(Config.YTDLP_COOKIES_FILE):
+        opts["cookiefile"] = Config.YTDLP_COOKIES_FILE
+
+    try:
+        with YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except Exception as e:
+        raise DirectDownloadLinkException(f"ERROR: yt-dlp no pudo extraer este enlace ({e})") from e
+
+    if not info:
+        return None
+
+    def _pick_best_url(entry):
+        if entry.get("url") and str(entry["url"]).startswith("http"):
+            return entry["url"]
+        formats = entry.get("formats") or []
+        progressive = [
+            f for f in formats
+            if f.get("url")
+            and str(f["url"]).startswith("http")
+            and f.get("vcodec") not in (None, "none")
+            and f.get("acodec") not in (None, "none")
+        ]
+        if progressive:
+            progressive.sort(key=lambda f: (f.get("height") or 0, f.get("tbr") or 0), reverse=True)
+            return progressive[0]["url"]
+        http_fmts = [f for f in formats if f.get("url") and str(f["url"]).startswith("http")]
+        if http_fmts:
+            http_fmts.sort(key=lambda f: (f.get("height") or 0, f.get("tbr") or 0), reverse=True)
+            return http_fmts[0]["url"]
+        return None
+
+    if "entries" in info and info["entries"]:
+        details = {
+            "contents": [],
+            "title": info.get("title") or "Playlist",
+            "total_size": 0,
+            "header": "",
+        }
+        for entry in info["entries"]:
+            if not entry:
+                continue
+            direct = _pick_best_url(entry)
+            if not direct:
+                continue
+            ext = entry.get("ext") or "mp4"
+            title = entry.get("title") or "video"
+            fname = title if title.lower().endswith(f".{ext.lower()}") else f"{title}.{ext}"
+            details["contents"].append({"filename": fname, "path": "", "url": direct})
+            details["total_size"] += int(entry.get("filesize") or entry.get("filesize_approx") or 0)
+        if details["contents"]:
+            return details
+        return None
+
+    direct = _pick_best_url(info)
+    if not direct:
+        return None
+    ext = info.get("ext") or "mp4"
+    title = info.get("title") or "video"
+    fname = title if title.lower().endswith(f".{ext.lower()}") else f"{title}.{ext}"
+    return {"url": direct, "filename": fname}
+
+
 #  FUNCIÓN DESPACHADORA PRINCIPAL (COMPLETA)
 # ===============================================================
 def direct_link_generator(link):
     """direct links generator"""
+    link = (link or "").strip()
+    if link.lower().startswith("magnet:"):
+        if Config.ALLDEBRID_API_KEY:
+            return alldebrid_resolve(link)
+        raise DirectDownloadLinkException(
+            "ERROR: Para resolver enlaces magnet configura ALLDEBRID_API_KEY en el servidor."
+        )
     domain = urlparse(link).hostname
     if not domain:
         raise DirectDownloadLinkException("ERROR: Invalid URL")
-    elif Config.DEBRID_LINK_API:
+    if Config.ALLDEBRID_API_KEY:
+        try:
+            return alldebrid_resolve(link)
+        except Exception:
+            pass
+    if Config.DEBRID_LINK_API:
         try:
             return debrid_link(link)
         except Exception:
@@ -2843,6 +3099,8 @@ def direct_link_generator(link):
     ):
         raise DirectDownloadLinkException(f"ERROR: R.I.P {domain}")
     else:
+        if yt_res := ytdlp_extract(link):
+            return yt_res
         raise DirectDownloadLinkException(f"No Direct link function found for {link}")
 # ===============================================================
 #  MANEJADOR DE VERCEL (VERSIÓN FINAL Y CORREGIDA)
