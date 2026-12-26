@@ -167,6 +167,24 @@ class TestEngineStatusAndServer(unittest.TestCase):
             )
             self.assertIn("capabilities", status)
 
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/manifest.json", timeout=5
+            ) as resp:
+                self.assertIn("manifest+json", resp.headers.get("Content-Type", ""))
+                manifest = json.loads(resp.read())
+                self.assertEqual(manifest["short_name"], "NESS Link")
+                self.assertIn("share_target", manifest)
+
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/sw.js", timeout=5
+            ) as resp:
+                self.assertIn("CACHE_NAME", resp.read().decode("utf-8"))
+
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/icon-192.png", timeout=5
+            ) as resp:
+                self.assertEqual(resp.read(8), b"\x89PNG\r\n\x1a\n")
+
             with self.assertRaises(urllib.error.HTTPError) as ctx:
                 urllib.request.urlopen(
                     f"http://127.0.0.1:{port}/api/generate", timeout=5

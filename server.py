@@ -14,8 +14,18 @@ from nesslink.status import get_engine_status  # noqa: E402
 
 
 class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".webmanifest": "application/manifest+json",
+    }
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT_DIR, **kwargs)
+
+    def guess_type(self, path):
+        if os.path.basename(path) == "manifest.json":
+            return "application/manifest+json"
+        return super().guess_type(path)
 
     def do_OPTIONS(self):
         api_handler.do_OPTIONS(self)

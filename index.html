@@ -7,6 +7,12 @@
   <meta name="description" content="NESS Link — Extractor de descargas directas veloz y preciso dentro del ecosistema NESS." />
   <title>NESS Link — Extractor de Descargas Directas</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NESS Link" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -831,6 +837,221 @@
       color: #a9c0fb;
     }
 
+    /* Mode Switcher & Batch Extraction */
+    .resolver-mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .mode-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 11px;
+      background: var(--surface-container);
+      border: 1px solid var(--border);
+    }
+    .mode-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-subtle);
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 160ms var(--ease-out-expo),
+                  color 160ms var(--ease-out-expo),
+                  border-color 160ms var(--ease-out-expo);
+    }
+    .mode-tab:hover {
+      color: var(--text-main);
+    }
+    .mode-tab[aria-selected="true"] {
+      background: var(--surface-container-high);
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+    .mode-hint {
+      font-size: 0.78125rem;
+      color: var(--text-subtle);
+    }
+
+    .batch-panel,
+    #single-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .batch-shell {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-container);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 14px;
+      transition: border-color 180ms var(--ease-out-expo), background 180ms var(--ease-out-expo);
+    }
+    .batch-shell:focus-within {
+      border-color: rgba(116, 150, 245, 0.55);
+      background: #1f2228;
+    }
+    .batch-textarea {
+      width: 100%;
+      min-height: 112px;
+      resize: vertical;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      line-height: 1.55;
+      caret-color: var(--accent);
+    }
+    .batch-textarea::placeholder {
+      color: var(--text-subtle);
+      font-family: var(--font-sans);
+    }
+    .batch-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .batch-toolbar-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .batch-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: var(--card-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      animation: resultReveal 300ms var(--ease-out-expo);
+    }
+    .batch-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .batch-summary {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .batch-title {
+      font-size: 0.96875rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .batch-sub {
+      font-size: 0.78125rem;
+      color: var(--text-subtle);
+    }
+    .batch-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .batch-progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-container-high);
+      overflow: hidden;
+    }
+    .batch-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 240ms var(--ease-out-expo);
+    }
+    .batch-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .batch-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-container);
+      border: 1px solid var(--border);
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+    .batch-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+    .batch-item-name {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .batch-item-meta {
+      font-size: 0.75rem;
+      color: var(--text-subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .batch-item-meta.is-error {
+      color: var(--danger);
+      white-space: normal;
+      word-break: break-word;
+    }
+    .batch-item-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .pwa-install-btn {
+      color: #a9c0fb;
+      border-color: rgba(116, 150, 245, 0.34);
+      background: var(--accent-light);
+    }
+    .pwa-install-btn:hover {
+      background: rgba(116, 150, 245, 0.24);
+      color: #ffffff;
+    }
+
     .btn-action {
       flex: 1;
       min-width: 150px;
@@ -1535,8 +1756,26 @@
       }
       /* 16px minimum prevents iOS Safari auto-zoom on focus */
       .link-input,
-      .password-input {
+      .password-input,
+      .batch-textarea {
         font-size: 16px;
+      }
+      .batch-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .batch-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .batch-item {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .batch-item-right {
+        width: 100%;
+        justify-content: flex-end;
       }
       .ghost-action {
         height: 38px;
@@ -1675,6 +1914,12 @@
           <span class="status-dot" aria-hidden="true"></span>
           <span id="engine-status-text">Motor activo</span>
         </div>
+        <button type="button" id="pwa-install-btn" class="icon-btn pwa-install-btn" title="Instalar NESS Link como app" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+          </svg>
+          <span>Instalar app</span>
+        </button>
         <button type="button" id="focus-shortcut-btn" class="icon-btn header-shortcut" title="Enfocar barra de enlace (Ctrl+K)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
@@ -1726,6 +1971,19 @@
       </div>
 
       <form id="resolver-form" class="resolver-panel" novalidate>
+        <div class="resolver-mode-bar">
+          <div class="mode-switch" role="tablist" aria-label="Modo de extracción">
+            <button type="button" id="mode-single-btn" class="mode-tab" role="tab" aria-selected="true" aria-controls="single-panel">
+              Enlace único
+            </button>
+            <button type="button" id="mode-batch-btn" class="mode-tab" role="tab" aria-selected="false" aria-controls="batch-panel">
+              Por lotes (Batch)
+            </button>
+          </div>
+          <span id="mode-hint" class="mode-hint">Compatible con Compartir en Android</span>
+        </div>
+
+        <div id="single-panel">
         <div class="input-row">
           <div class="input-shell">
             <span class="input-leading-icon" aria-hidden="true">
@@ -1795,6 +2053,44 @@
             </svg>
             <span>¿Tiene contraseña?</span>
           </button>
+        </div>
+        </div>
+
+        <div id="batch-panel" class="batch-panel" hidden>
+          <div class="batch-shell">
+            <label for="batch-link-input" class="sr-only">Lista de enlaces, uno por línea</label>
+            <textarea
+              id="batch-link-input"
+              class="batch-textarea"
+              rows="4"
+              spellcheck="false"
+              placeholder="Pega varios enlaces (uno por línea)...&#10;https://transfer.it/t/...&#10;https://www.tiktok.com/..."
+            ></textarea>
+          </div>
+          <div class="batch-toolbar">
+            <div class="batch-toolbar-left">
+              <span id="batch-count-badge" class="badge">0 enlaces</span>
+              <button type="button" id="batch-paste-btn" class="ghost-action" title="Pegar lista desde el portapapeles">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                </svg>
+                <span>Pegar</span>
+              </button>
+              <button type="button" id="batch-clear-btn" class="ghost-action" title="Limpiar lista" hidden>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                </svg>
+                <span>Limpiar</span>
+              </button>
+            </div>
+            <button type="button" id="batch-run-btn" class="primary-btn">
+              <span class="btn-label">Extraer lote</span>
+              <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+              </svg>
+            </button>
+          </div>
         </div>
       </form>
 
@@ -2541,6 +2837,366 @@
     renderHistory();
     updateInputMeta();
     loadEngineStatus();
+
+    /* ==================== Batch Mode ==================== */
+    const modeSingleBtn = document.getElementById('mode-single-btn');
+    const modeBatchBtn = document.getElementById('mode-batch-btn');
+    const singlePanel = document.getElementById('single-panel');
+    const batchPanel = document.getElementById('batch-panel');
+    const batchInput = document.getElementById('batch-link-input');
+    const batchCountBadge = document.getElementById('batch-count-badge');
+    const batchPasteBtn = document.getElementById('batch-paste-btn');
+    const batchClearBtn = document.getElementById('batch-clear-btn');
+    const batchRunBtn = document.getElementById('batch-run-btn');
+    const modeHint = document.getElementById('mode-hint');
+
+    let activeMode = 'single';
+    let batchRunning = false;
+
+    function parseBatchLinks(raw) {
+      const seen = new Set();
+      const urls = [];
+      (raw || '').split(/\r?\n/).forEach((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        const match = trimmed.match(/(?:https?:\/\/[^\s]+|magnet:\?[^\s]+)/i);
+        const candidate = match ? match[0] : trimmed;
+        if (!seen.has(candidate)) {
+          seen.add(candidate);
+          urls.push(candidate);
+        }
+      });
+      return urls;
+    }
+
+    function updateBatchCount() {
+      const urls = parseBatchLinks(batchInput.value);
+      batchCountBadge.textContent = urls.length === 1 ? '1 enlace' : `${urls.length} enlaces`;
+      batchClearBtn.hidden = batchInput.value.trim().length === 0;
+    }
+
+    function setMode(mode) {
+      activeMode = mode;
+      const isBatch = mode === 'batch';
+      modeSingleBtn.setAttribute('aria-selected', String(!isBatch));
+      modeBatchBtn.setAttribute('aria-selected', String(isBatch));
+      singlePanel.hidden = isBatch;
+      batchPanel.hidden = !isBatch;
+      modeHint.textContent = isBatch
+        ? 'Extrae en paralelo y exporta para IDM, JDownloader o Aria2'
+        : 'Compatible con Compartir en Android';
+      if (isBatch) {
+        updateBatchCount();
+        batchInput.focus();
+      } else {
+        linkInput.focus();
+      }
+    }
+
+    modeSingleBtn.addEventListener('click', () => setMode('single'));
+    modeBatchBtn.addEventListener('click', () => setMode('batch'));
+    batchInput.addEventListener('input', updateBatchCount);
+
+    batchPasteBtn.addEventListener('click', async () => {
+      try {
+        const clip = await navigator.clipboard.readText();
+        if (clip && clip.trim()) {
+          batchInput.value = batchInput.value.trim()
+            ? `${batchInput.value.trim()}\n${clip.trim()}`
+            : clip.trim();
+          updateBatchCount();
+          showToast('Enlaces pegados en el lote');
+        } else {
+          showToast('El portapapeles está vacío.', 'error');
+        }
+      } catch {
+        batchInput.focus();
+        showToast('Usa Ctrl+V para pegar los enlaces.');
+      }
+    });
+
+    batchClearBtn.addEventListener('click', () => {
+      batchInput.value = '';
+      updateBatchCount();
+      batchInput.focus();
+    });
+
+    function downloadTxtFile(filename, lines) {
+      const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1500);
+    }
+
+    async function runBatchExtraction() {
+      if (batchRunning) return;
+      const urls = parseBatchLinks(batchInput.value);
+      if (!urls.length) {
+        renderError('Pega al menos un enlace en el cuadro de lote.');
+        batchInput.focus();
+        return;
+      }
+
+      batchRunning = true;
+      batchRunBtn.disabled = true;
+      batchRunBtn.querySelector('.btn-label').textContent = 'Extrayendo lote...';
+      form.classList.add('is-loading');
+
+      resultsContainer.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'batch-card';
+
+      const head = document.createElement('div');
+      head.className = 'batch-head';
+      const summary = document.createElement('div');
+      summary.className = 'batch-summary';
+      const titleEl = document.createElement('div');
+      titleEl.className = 'batch-title';
+      titleEl.textContent = `Procesando 0 / ${urls.length} enlaces...`;
+      const subEl = document.createElement('div');
+      subEl.className = 'batch-sub';
+      subEl.textContent = 'Extracción en paralelo (3 simultáneos)';
+      summary.append(titleEl, subEl);
+
+      const actions = document.createElement('div');
+      actions.className = 'batch-actions';
+
+      const copyAllBtn = document.createElement('button');
+      copyAllBtn.type = 'button';
+      copyAllBtn.className = 'row-btn';
+      copyAllBtn.disabled = true;
+      copyAllBtn.textContent = 'Copiar todos (0)';
+
+      const exportTxtBtn = document.createElement('button');
+      exportTxtBtn.type = 'button';
+      exportTxtBtn.className = 'row-btn';
+      exportTxtBtn.disabled = true;
+      exportTxtBtn.textContent = 'Exportar .txt';
+
+      actions.append(copyAllBtn, exportTxtBtn);
+      head.append(summary, actions);
+
+      const progressTrack = document.createElement('div');
+      progressTrack.className = 'batch-progress-track';
+      const progressFill = document.createElement('div');
+      progressFill.className = 'batch-progress-fill';
+      progressTrack.appendChild(progressFill);
+
+      const listEl = document.createElement('ul');
+      listEl.className = 'batch-list';
+
+      card.append(head, progressTrack, listEl);
+      resultsContainer.appendChild(card);
+
+      const resolvedDirectUrls = [];
+      let completed = 0;
+      let okCount = 0;
+      let errCount = 0;
+
+      const updateSummary = () => {
+        const pct = Math.round((completed / urls.length) * 100);
+        progressFill.style.width = `${pct}%`;
+        titleEl.textContent =
+          completed < urls.length
+            ? `Procesando ${completed} / ${urls.length} enlaces...`
+            : `Lote completado: ${okCount} listos${errCount ? ` · ${errCount} con error` : ''}`;
+        subEl.textContent = `${resolvedDirectUrls.length} URL${resolvedDirectUrls.length === 1 ? '' : 's'} directa${resolvedDirectUrls.length === 1 ? '' : 's'} lista${resolvedDirectUrls.length === 1 ? '' : 's'} para copiar o exportar`;
+        copyAllBtn.textContent = `Copiar todos (${resolvedDirectUrls.length})`;
+        copyAllBtn.disabled = resolvedDirectUrls.length === 0;
+        exportTxtBtn.disabled = resolvedDirectUrls.length === 0;
+      };
+
+      copyAllBtn.addEventListener('click', () => {
+        if (resolvedDirectUrls.length) {
+          copyToClipboard(resolvedDirectUrls.join('\n'), `${resolvedDirectUrls.length} enlaces copiados al portapapeles`);
+        }
+      });
+
+      exportTxtBtn.addEventListener('click', () => {
+        if (resolvedDirectUrls.length) {
+          downloadTxtFile('ness-link-batch.txt', resolvedDirectUrls);
+          showToast('Archivo ness-link-batch.txt descargado');
+        }
+      });
+
+      const items = urls.map((u) => {
+        const li = document.createElement('li');
+        li.className = 'batch-item';
+
+        const info = document.createElement('div');
+        info.className = 'batch-item-info';
+        const nameEl = document.createElement('div');
+        nameEl.className = 'batch-item-name';
+        nameEl.textContent = u;
+        const metaEl = document.createElement('div');
+        metaEl.className = 'batch-item-meta';
+        metaEl.textContent = detectHost(u) || 'Enlace';
+        info.append(nameEl, metaEl);
+
+        const right = document.createElement('div');
+        right.className = 'batch-item-right';
+        const statusBadge = document.createElement('span');
+        statusBadge.className = 'badge';
+        statusBadge.textContent = 'En cola';
+        right.appendChild(statusBadge);
+
+        li.append(info, right);
+        listEl.appendChild(li);
+        return { url: u, nameEl, metaEl, right, statusBadge };
+      });
+
+      let cursor = 0;
+      const concurrency = Math.min(3, items.length);
+
+      async function worker() {
+        while (cursor < items.length) {
+          const idx = cursor++;
+          const item = items[idx];
+          item.statusBadge.className = 'badge accent';
+          item.statusBadge.textContent = 'Extrayendo...';
+
+          try {
+            const resp = await fetch(`/api/generate?url=${encodeURIComponent(item.url)}`);
+            const data = await resp.json();
+            if (!resp.ok) {
+              throw new Error(data.error || 'Error al extraer');
+            }
+
+            if (data.contents && Array.isArray(data.contents) && data.contents.length) {
+              const folderUrls = data.contents.map((c) => c.url).filter(Boolean);
+              resolvedDirectUrls.push(...folderUrls);
+              item.nameEl.textContent = data.title || `Carpeta (${folderUrls.length} archivos)`;
+              item.metaEl.textContent = `${folderUrls.length} archivos extraídos`;
+              item.right.innerHTML = '';
+              const okBadge = document.createElement('span');
+              okBadge.className = 'badge success';
+              okBadge.textContent = `${folderUrls.length} archivos`;
+              const copyBtn = document.createElement('button');
+              copyBtn.type = 'button';
+              copyBtn.className = 'row-btn';
+              copyBtn.textContent = 'Copiar';
+              copyBtn.addEventListener('click', () =>
+                copyToClipboard(folderUrls.join('\n'), `${folderUrls.length} enlaces copiados`)
+              );
+              item.right.append(okBadge, copyBtn);
+            } else if (data.url) {
+              const fname = data.filename || extractFilenameFromUrl(data.url);
+              resolvedDirectUrls.push(data.url);
+              saveToHistory(fname, data.url, detectHost(item.url) || 'Enlace');
+              item.nameEl.textContent = fname;
+              item.metaEl.textContent = detectHost(item.url) || 'Listo';
+              item.right.innerHTML = '';
+              const openA = document.createElement('a');
+              openA.href = data.url;
+              openA.target = '_blank';
+              openA.rel = 'noopener noreferrer';
+              openA.className = 'row-btn';
+              openA.textContent = 'Abrir';
+              const copyBtn = document.createElement('button');
+              copyBtn.type = 'button';
+              copyBtn.className = 'row-btn';
+              copyBtn.textContent = 'Copiar';
+              copyBtn.addEventListener('click', () =>
+                copyToClipboard(data.url, 'Enlace copiado')
+              );
+              item.right.append(openA, copyBtn);
+            } else {
+              throw new Error('No se encontró enlace directo');
+            }
+            okCount++;
+          } catch (err) {
+            errCount++;
+            item.statusBadge.className = 'badge rose';
+            item.statusBadge.textContent = 'Error';
+            item.metaEl.classList.add('is-error');
+            item.metaEl.textContent = err.message || 'Fallo al extraer';
+          } finally {
+            completed++;
+            updateSummary();
+          }
+        }
+      }
+
+      await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+      batchRunning = false;
+      batchRunBtn.disabled = false;
+      batchRunBtn.querySelector('.btn-label').textContent = 'Extraer lote';
+      form.classList.remove('is-loading');
+    }
+
+    batchRunBtn.addEventListener('click', runBatchExtraction);
+
+    /* ==================== PWA Install + Web Share Target ==================== */
+    const pwaInstallBtn = document.getElementById('pwa-install-btn');
+    let deferredInstallPrompt = null;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      if (pwaInstallBtn) pwaInstallBtn.hidden = false;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (pwaInstallBtn) pwaInstallBtn.hidden = true;
+      showToast('NESS Link instalado como app');
+    });
+
+    if (pwaInstallBtn) {
+      pwaInstallBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+        if (choice && choice.outcome === 'accepted') {
+          pwaInstallBtn.hidden = true;
+        }
+        deferredInstallPrompt = null;
+      });
+    }
+
+    function handleWebShareTarget() {
+      const params = new URLSearchParams(window.location.search);
+      const sharedRaw = [params.get('url') || '', params.get('text') || '', params.get('title') || '']
+        .filter(Boolean)
+        .join('\n');
+      if (!sharedRaw) return;
+
+      const matches = sharedRaw.match(/(?:https?:\/\/[^\s"'<>]+|magnet:\?[^\s"'<>]+)/gi) || [];
+      const unique = [...new Set(matches.map((u) => u.replace(/[),.;]+$/, '')))];
+
+      // Clean query string so refreshing doesn't re-trigger extraction
+      try {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } catch {}
+
+      if (unique.length === 1) {
+        setMode('single');
+        linkInput.value = unique[0];
+        updateInputMeta();
+        showToast('Enlace recibido desde Compartir');
+        form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+      } else if (unique.length > 1) {
+        setMode('batch');
+        batchInput.value = unique.join('\n');
+        updateBatchCount();
+        showToast(`${unique.length} enlaces recibidos desde Compartir`);
+        runBatchExtraction();
+      }
+    }
+
+    handleWebShareTarget();
   </script>
 </body>
 </html>
