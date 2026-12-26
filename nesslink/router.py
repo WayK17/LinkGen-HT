@@ -1,0 +1,223 @@
+"""Central URL router / dispatcher for NESS Link."""
+
+from urllib.parse import urlparse
+
+from .config import Config, is_share_link
+from .exceptions import DirectDownloadLinkException
+from .extractors.alldebrid import alldebrid_resolve
+from .extractors.cloud_hosts import (
+    buzzheavier,
+    gdflix,
+    hubcloud,
+    hubdrive,
+    instagram,
+    pixeldrain,
+    sourceforge,
+)
+from .extractors.debrid_link import debrid_link
+from .extractors.gofile import gofile
+from .extractors.legacy_hosts import (
+    akmfiles,
+    berkasdrive,
+    devuploads,
+    doods,
+    fichier,
+    filelions_and_streamwish,
+    filepress,
+    fireload,
+    fuckingfast_dl,
+    gdtot,
+    github,
+    hxfile,
+    krakenfiles,
+    linkBox,
+    lulacloud,
+    mediafile,
+    mp4upload,
+    onedrive,
+    osdn,
+    pcloud,
+    qiwi,
+    racaty,
+    send_cm,
+    sharer_scraper,
+    shrdsk,
+    solidfiles,
+    streamhub,
+    streamtape,
+    streamvid,
+    swisstransfer,
+    tmpsend,
+    uploadee,
+    uploadhaven,
+    wetransfer,
+    yandex_disk,
+)
+from .extractors.mediafire import mediafire
+from .extractors.terabox import terabox
+from .extractors.transferit import transferit
+from .extractors.ytdlp import ytdlp_extract
+
+DOOD_DOMAINS = (
+    "dood.watch", "doodstream.com", "dood.to", "dood.so", "dood.cx", "dood.la",
+    "dood.ws", "dood.sh", "doodstream.co", "dood.pm", "dood.wf", "dood.re",
+    "dood.video", "dooood.com", "dood.yt", "doods.yt", "dood.stream", "doods.pro",
+    "ds2play.com", "d0o0d.com", "ds2video.com", "do0od.com", "d000d.com",
+)
+
+STREAMTAPE_DOMAINS = (
+    "streamtape.com", "streamtape.co", "streamtape.cc", "streamtape.to",
+    "streamtape.net", "streamta.pe", "streamtape.xyz",
+)
+
+TERABOX_DOMAINS = (
+    "terabox.com", "nephobox.com", "4funbox.com", "mirrobox.com", "momerybox.com",
+    "teraboxapp.com", "1024tera.com", "terabox.app", "gibibox.com", "goaibox.com",
+    "terasharelink.com", "teraboxlink.com", "freeterabox.com", "1024terabox.com",
+    "teraboxshare.com", "terafileshare.com", "terabox.club",
+)
+
+FILELIONS_STREAMWISH_DOMAINS = (
+    "filelions.co", "filelions.site", "filelions.live", "filelions.to",
+    "mycloudz.cc", "cabecabean.lol", "filelions.online", "embedwish.com",
+    "kitabmarkaz.xyz", "wishfast.top", "streamwish.to", "kissmovies.net",
+)
+
+DEAD_DOMAINS = (
+    "anonfiles.com", "zippyshare.com", "letsupload.io", "hotfile.io",
+    "bayfiles.com", "megaupload.nz", "letsupload.cc", "filechan.org",
+    "myfile.is", "vshare.is", "rapidshare.nu", "lolabits.se",
+    "openload.cc", "share-online.is", "upvid.cc", "uptobox.com", "uptobox.fr",
+)
+
+
+def direct_link_generator(link: str):
+    """Resolve a shared URL or magnet link into direct download URL(s)."""
+    link = (link or "").strip()
+    if link.lower().startswith("magnet:"):
+        if Config.ALLDEBRID_API_KEY:
+            return alldebrid_resolve(link)
+        raise DirectDownloadLinkException(
+            "ERROR: Para resolver enlaces magnet configura ALLDEBRID_API_KEY en el servidor."
+        )
+
+    domain = urlparse(link).hostname
+    if not domain:
+        raise DirectDownloadLinkException("ERROR: Invalid URL")
+
+    if Config.ALLDEBRID_API_KEY:
+        try:
+            return alldebrid_resolve(link)
+        except Exception:
+            pass
+
+    if Config.DEBRID_LINK_API:
+        try:
+            return debrid_link(link)
+        except Exception:
+            pass
+
+    if "transfer.it" in domain:
+        return transferit(link)
+    if "yadi.sk" in link or "disk.yandex." in link:
+        return yandex_disk(link)
+    if any(x in domain for x in ("buzzheavier.com", "bzzhr.co", "bzzhr.to")):
+        return buzzheavier(link)
+    if "gdflix" in domain:
+        return gdflix(link)
+    if "hubdrive" in domain:
+        return hubdrive(link)
+    if "hubcloud" in domain:
+        return hubcloud(link)
+    if "sourceforge.net" in domain:
+        return sourceforge(link)
+    if "instagram.com" in domain:
+        try:
+            return instagram(link)
+        except DirectDownloadLinkException:
+            if yt_res := ytdlp_extract(link):
+                return yt_res
+            raise
+    if "devuploads" in domain:
+        return devuploads(link)
+    if "lulacloud.com" in domain:
+        return lulacloud(link)
+    if "uploadhaven" in domain:
+        return uploadhaven(link)
+    if "fuckingfast.co" in domain:
+        return fuckingfast_dl(link)
+    if "mediafile.cc" in domain:
+        return mediafile(link)
+    if "mediafire.com" in domain:
+        return mediafire(link)
+    if "fireload.com" in domain:
+        return fireload(link)
+    if "osdn.net" in domain:
+        return osdn(link)
+    if "github.com" in domain:
+        return github(link)
+    if "hxfile.co" in domain:
+        return hxfile(link)
+    if "1drv.ms" in domain:
+        return onedrive(link)
+    if any(x in domain for x in ("pixeldrain.com", "pixeldra.in")):
+        return pixeldrain(link)
+    if "racaty" in domain:
+        return racaty(link)
+    if "1fichier.com" in domain:
+        return fichier(link)
+    if "solidfiles.com" in domain:
+        return solidfiles(link)
+    if "krakenfiles.com" in domain:
+        return krakenfiles(link)
+    if "upload.ee" in domain:
+        return uploadee(link)
+    if "gofile.io" in domain:
+        return gofile(link)
+    if "send.cm" in domain:
+        return send_cm(link)
+    if "tmpsend.com" in domain:
+        return tmpsend(link)
+    if "streamvid.net" in domain:
+        return streamvid(link)
+    if "shrdsk.me" in domain:
+        return shrdsk(link)
+    if "u.pcloud.link" in domain:
+        return pcloud(link)
+    if "qiwi.gg" in domain:
+        return qiwi(link)
+    if "mp4upload.com" in domain:
+        return mp4upload(link)
+    if "berkasdrive.com" in domain:
+        return berkasdrive(link)
+    if "swisstransfer.com" in domain:
+        return swisstransfer(link)
+    if any(x in domain for x in ("akmfiles.com", "akmfls.xyz")):
+        return akmfiles(link)
+    if any(x in domain for x in DOOD_DOMAINS):
+        return doods(link)
+    if any(x in domain for x in STREAMTAPE_DOMAINS):
+        return streamtape(link)
+    if any(x in domain for x in ("wetransfer.com", "we.tl")):
+        return wetransfer(link)
+    if any(x in domain for x in TERABOX_DOMAINS):
+        return terabox(link)
+    if any(x in domain for x in FILELIONS_STREAMWISH_DOMAINS):
+        return filelions_and_streamwish(link)
+    if any(x in domain for x in ("streamhub.ink", "streamhub.to")):
+        return streamhub(link)
+    if any(x in domain for x in ("linkbox.to", "lbx.to", "teltobx.net", "telbx.net", "linkbox.cloud")):
+        return linkBox(link)
+    if is_share_link(link):
+        if "gdtot" in domain:
+            return gdtot(link)
+        if "filepress" in domain:
+            return filepress(link)
+        return sharer_scraper(link)
+    if any(x in domain for x in DEAD_DOMAINS):
+        raise DirectDownloadLinkException(f"ERROR: R.I.P {domain}")
+
+    if yt_res := ytdlp_extract(link):
+        return yt_res
+
+    raise DirectDownloadLinkException(f"No Direct link function found for {link}")
