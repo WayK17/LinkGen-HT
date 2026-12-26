@@ -46,9 +46,26 @@ def buzzheavier(url: str):
             raise DirectDownloadLinkException(f"ERROR: {str(e)}") from e
 
     with create_scraper() as session:
-        tree = HTML(session.get(url).text)
+        page = session.get(url, timeout=15)
+        if page.status_code == 403 and (
+            page.headers.get("cf-mitigated") == "challenge"
+            or "challenges.cloudflare.com" in page.text
+        ):
+            raise DirectDownloadLinkException(
+                "ERROR: Buzzheavier requiere verificación anti-bot de Cloudflare "
+                "desde este servidor; abre el enlace en tu navegador o usa AllDebrid/Debrid-Link."
+            )
+        tree = HTML(page.text)
         if link := tree.xpath("//a[contains(@hx-get, 'download')]/@hx-get"):
-            return _bhscraper(session, f"{host}{link[0].strip()}")
+            hx_target = link[0].strip()
+            if not hx_target.startswith("http"):
+                hx_target = f"{host}{hx_target}"
+            resolved = _bhscraper(session, hx_target)
+            if resolved.rstrip("/") == url.rstrip("/"):
+                raise DirectDownloadLinkException(
+                    "ERROR: Buzzheavier bloqueó la extracción directa; abre el enlace en tu navegador."
+                )
+            return resolved
         if folders := tree.xpath("//tbody[@id='tbody']/tr"):
             details = {"contents": [], "title": "", "total_size": 0}
             for data in folders:
