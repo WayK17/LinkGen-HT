@@ -128,6 +128,11 @@ def ytdlp_extract(url: str):
         "noplaylist": True,
         "extract_flat": False,
         "socket_timeout": 15,
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android_vr", "default"],
+            }
+        },
     }
     if Config.YTDLP_COOKIES_FILE and ospath.isfile(Config.YTDLP_COOKIES_FILE):
         opts["cookiefile"] = Config.YTDLP_COOKIES_FILE

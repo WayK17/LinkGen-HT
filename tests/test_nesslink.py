@@ -18,6 +18,7 @@ if ROOT_DIR not in sys.path:
 import server
 from nesslink import DirectDownloadLinkException, direct_link_generator
 from nesslink.extractors.mediafire import extract_mediafire_from_html
+from nesslink.extractors.tiktok import build_tiktok_response
 from nesslink.extractors.ytdlp import build_format_choices
 from nesslink.status import get_engine_status
 
@@ -103,6 +104,38 @@ class TestYtDlpFormatSelection(unittest.TestCase):
         self.assertEqual(choices[0]["url"], "https://cdn.example.com/video_720.mp4")
         self.assertTrue(choices[0]["direct"])
         self.assertEqual(choices[-1]["label"], "Audio M4A")
+
+
+class TestTikTokBuilder(unittest.TestCase):
+    def test_video_builds_hd_sd_audio_choices(self):
+        payload = {
+            "id": "123456",
+            "title": "Demo clip #test",
+            "hdplay": "https://cdn.example.com/hd.mp4",
+            "hd_size": 2_000_000,
+            "play": "https://cdn.example.com/sd.mp4",
+            "size": 1_000_000,
+            "music": "https://cdn.example.com/audio.mp3",
+        }
+        res = build_tiktok_response(payload)
+        self.assertEqual(res["url"], "https://cdn.example.com/hd.mp4")
+        self.assertTrue(res["filename"].endswith(".mp4"))
+        self.assertEqual(len(res["formats"]), 3)
+        self.assertEqual(res["formats"][0]["label"], "HD MP4 (Sin marca)")
+
+    def test_slideshow_builds_contents_folder(self):
+        payload = {
+            "id": "999",
+            "title": "Photo set",
+            "images": [
+                "https://cdn.example.com/1.jpg",
+                "https://cdn.example.com/2.jpg",
+            ],
+            "music": "https://cdn.example.com/bg.mp3",
+        }
+        res = build_tiktok_response(payload)
+        self.assertIn("contents", res)
+        self.assertEqual(len(res["contents"]), 3)
 
 
 class TestEngineStatusAndServer(unittest.TestCase):

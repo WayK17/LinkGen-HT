@@ -55,6 +55,7 @@ from .extractors.legacy_hosts import (
 )
 from .extractors.mediafire import mediafire
 from .extractors.terabox import terabox
+from .extractors.tiktok import tiktok
 from .extractors.transferit import transferit
 from .extractors.ytdlp import ytdlp_extract
 
@@ -119,6 +120,8 @@ def direct_link_generator(link: str):
 
     if "transfer.it" in domain:
         return transferit(link)
+    if "tiktok.com" in domain:
+        return tiktok(link)
     if "yadi.sk" in link or "disk.yandex." in link:
         return yandex_disk(link)
     if any(x in domain for x in ("buzzheavier.com", "bzzhr.co", "bzzhr.to")):
