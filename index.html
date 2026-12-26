@@ -790,6 +790,47 @@
       gap: 10px;
     }
 
+    .quality-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background-color: var(--surface-container);
+      border: 1px solid var(--border);
+    }
+    .quality-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-subtle);
+      margin-right: 4px;
+    }
+    .quality-btn {
+      min-height: 36px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out-expo),
+                  border-color 150ms var(--ease-out-expo),
+                  color 150ms var(--ease-out-expo);
+    }
+    .quality-btn:hover {
+      background: var(--surface-container-high);
+      color: var(--text-main);
+    }
+    .quality-btn[aria-pressed="true"] {
+      background: var(--accent-light);
+      border-color: rgba(116, 150, 245, 0.4);
+      color: #a9c0fb;
+    }
+
     .btn-action {
       flex: 1;
       min-width: 150px;
@@ -1630,9 +1671,9 @@
       </a>
 
       <div class="header-actions">
-        <div class="status-pill" aria-label="Estado del servicio: activo">
+        <div id="engine-status-pill" class="status-pill" aria-label="Estado del servicio: activo" title="Verificando capacidades del servidor...">
           <span class="status-dot" aria-hidden="true"></span>
-          <span>Motor activo</span>
+          <span id="engine-status-text">Motor activo</span>
         </div>
         <button type="button" id="focus-shortcut-btn" class="icon-btn header-shortcut" title="Enfocar barra de enlace (Ctrl+K)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2193,6 +2234,8 @@
         head.appendChild(badge);
       }
 
+      let activeUrl = link;
+
       const actions = document.createElement('div');
       actions.className = 'result-actions';
 
@@ -2200,10 +2243,10 @@
       copyBtn.type = 'button';
       copyBtn.className = 'btn-action primary';
       copyBtn.innerHTML = `${ICONS.copy}<span>Copiar enlace directo</span>`;
-      copyBtn.addEventListener('click', () => copyText(link, copyBtn));
+      copyBtn.addEventListener('click', () => copyText(activeUrl, copyBtn));
 
       const downloadA = document.createElement('a');
-      downloadA.href = link;
+      downloadA.href = activeUrl;
       downloadA.target = '_blank';
       downloadA.rel = 'noopener noreferrer';
       downloadA.className = 'btn-action secondary';
@@ -2215,7 +2258,43 @@
         actions.append(copyBtn, downloadA);
       }
 
-      card.append(head, actions);
+      card.append(head);
+
+      if (data && Array.isArray(data.formats) && data.formats.length > 1) {
+        const qBar = document.createElement('div');
+        qBar.className = 'quality-bar';
+        qBar.setAttribute('role', 'group');
+        qBar.setAttribute('aria-label', 'Seleccionar calidad');
+
+        const qLabel = document.createElement('span');
+        qLabel.className = 'quality-label';
+        qLabel.textContent = 'Calidad:';
+        qBar.appendChild(qLabel);
+
+        const qBtns = [];
+        data.formats.forEach((fmt, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quality-btn';
+          btn.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
+          const sizeTxt = fmt.size ? ` · ${formatBytes(fmt.size)}` : '';
+          btn.textContent = `${fmt.label}${sizeTxt}`;
+          btn.addEventListener('click', () => {
+            activeUrl = fmt.url;
+            downloadA.href = activeUrl;
+            urlEl.textContent = activeUrl;
+            urlEl.title = activeUrl;
+            qBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
+            btn.setAttribute('aria-pressed', 'true');
+            showToast(`Calidad seleccionada: ${fmt.label}`);
+          });
+          qBtns.push(btn);
+          qBar.appendChild(btn);
+        });
+        card.appendChild(qBar);
+      }
+
+      card.append(actions);
       if (isGofile) card.appendChild(createGofileNotice());
       resultsContainer.appendChild(card);
 
@@ -2434,9 +2513,34 @@
       }
     });
 
+    async function loadEngineStatus() {
+      const pill = document.getElementById('engine-status-pill');
+      const text = document.getElementById('engine-status-text');
+      if (!pill || !text) return;
+      try {
+        const resp = await fetch('/api/status');
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const caps = data?.capabilities || {};
+        const enabled = [];
+        if (caps.yt_dlp) enabled.push('yt-dlp');
+        if (caps.alldebrid) enabled.push('AllDebrid');
+        if (caps.debrid_link) enabled.push('Debrid-Link');
+        if (caps.terabox_cookie) enabled.push('TeraBox');
+        if (enabled.length) {
+          text.textContent = `Activo · ${enabled[0]}`;
+          pill.title = `Capacidades activas: ${enabled.join(', ')}`;
+        } else {
+          text.textContent = 'Motor activo';
+          pill.title = 'Modo serverless estándar';
+        }
+      } catch {}
+    }
+
     renderHosts('all');
     renderHistory();
     updateInputMeta();
+    loadEngineStatus();
   </script>
 </body>
 </html>

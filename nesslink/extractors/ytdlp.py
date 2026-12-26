@@ -1,4 +1,4 @@
-"""Universal media extractor powered by yt-dlp (optional on serverless, full on VPS/Docker)."""
+"""Universal media extractor powered by yt-dlp with selectable quality formats."""
 
 from os import path as ospath
 
@@ -6,64 +6,112 @@ from ..config import Config
 from ..exceptions import DirectDownloadLinkException
 
 
-def _pick_best_direct_url(entry: dict):
-    """Prefer direct progressive HTTP/HTTPS MP4/media URLs over HLS manifests."""
+def _is_direct_http(fmt: dict) -> bool:
+    u = str(fmt.get("url") or "")
+    proto = str(fmt.get("protocol") or "").lower()
+    return (
+        u.startswith(("http://", "https://"))
+        and "m3u8" not in proto
+        and "hls" not in proto
+        and "manifest.googlevideo.com" not in u
+    )
+
+
+def _format_score(fmt: dict):
+    direct_bonus = 2 if _is_direct_http(fmt) else 0
+    ext_bonus = 1 if str(fmt.get("ext") or "").lower() == "mp4" else 0
+    return (direct_bonus, ext_bonus, fmt.get("height") or 0, fmt.get("tbr") or 0)
+
+
+def build_format_choices(entry: dict) -> list[dict]:
+    """Build a clean, deduplicated list of selectable quality choices (video+audio & audio-only)."""
     formats = entry.get("formats") or []
+    choices = []
+    seen_labels = set()
 
-    def _is_direct_http(fmt):
-        u = str(fmt.get("url") or "")
-        proto = str(fmt.get("protocol") or "").lower()
-        return (
-            u.startswith(("http://", "https://"))
-            and "m3u8" not in proto
-            and "hls" not in proto
-            and "manifest.googlevideo.com" not in u
-        )
-
-    def _score(fmt):
-        ext_bonus = 1 if str(fmt.get("ext") or "").lower() == "mp4" else 0
-        return (ext_bonus, fmt.get("height") or 0, fmt.get("tbr") or 0)
-
-    # 1. Direct progressive (video + audio) over plain HTTP/HTTPS
-    direct_prog = [
-        f
-        for f in formats
-        if _is_direct_http(f)
-        and f.get("vcodec") not in (None, "none")
-        and f.get("acodec") not in (None, "none")
-    ]
-    if direct_prog:
-        direct_prog.sort(key=_score, reverse=True)
-        return direct_prog[0]["url"], direct_prog[0].get("ext") or "mp4"
-
-    # 2. Entry top-level direct URL if not HLS
-    top_url = str(entry.get("url") or "")
-    if top_url.startswith(("http://", "https://")) and "m3u8" not in top_url:
-        return top_url, entry.get("ext") or "mp4"
-
-    # 3. Any progressive format (including HLS fallback)
-    any_prog = [
+    # 1. Progressive video+audio formats (prefer direct HTTP MP4 over HLS)
+    prog = [
         f
         for f in formats
         if str(f.get("url") or "").startswith(("http://", "https://"))
         and f.get("vcodec") not in (None, "none")
         and f.get("acodec") not in (None, "none")
     ]
-    if any_prog:
-        any_prog.sort(key=_score, reverse=True)
-        return any_prog[0]["url"], any_prog[0].get("ext") or "mp4"
+    prog.sort(key=_format_score, reverse=True)
 
-    # 4. Any HTTP format
-    any_http = [
-        f for f in formats if str(f.get("url") or "").startswith(("http://", "https://"))
+    for f in prog:
+        height = f.get("height")
+        ext = (f.get("ext") or "mp4").upper()
+        tag = f"{height}p {ext}" if height else f"Video {ext}"
+        if not _is_direct_http(f):
+            tag += " (HLS)"
+        if tag in seen_labels:
+            continue
+        seen_labels.add(tag)
+        choices.append(
+            {
+                "label": tag,
+                "url": f["url"],
+                "ext": (f.get("ext") or "mp4").lower(),
+                "size": int(f.get("filesize") or f.get("filesize_approx") or 0),
+                "direct": _is_direct_http(f),
+            }
+        )
+        if len(choices) >= 4:
+            break
+
+    # 2. Best direct audio-only stream
+    audio_only = [
+        f
+        for f in formats
+        if _is_direct_http(f)
+        and f.get("vcodec") in (None, "none")
+        and f.get("acodec") not in (None, "none")
     ]
-    if any_http:
-        any_http.sort(key=_score, reverse=True)
-        return any_http[0]["url"], any_http[0].get("ext") or "mp4"
+    if audio_only:
+        audio_only.sort(
+            key=lambda f: (
+                1 if str(f.get("ext") or "").lower() == "m4a" else 0,
+                f.get("abr") or f.get("tbr") or 0,
+            ),
+            reverse=True,
+        )
+        best_audio = audio_only[0]
+        a_ext = (best_audio.get("ext") or "m4a").upper()
+        a_label = f"Audio {a_ext}"
+        if a_label not in seen_labels:
+            choices.append(
+                {
+                    "label": a_label,
+                    "url": best_audio["url"],
+                    "ext": (best_audio.get("ext") or "m4a").lower(),
+                    "size": int(
+                        best_audio.get("filesize")
+                        or best_audio.get("filesize_approx")
+                        or 0
+                    ),
+                    "direct": True,
+                }
+            )
 
-    if top_url.startswith(("http://", "https://")):
-        return top_url, entry.get("ext") or "mp4"
-    return None, None
+    # 3. Fallback to top-level URL if no structured formats matched
+    if not choices:
+        top_url = str(entry.get("url") or "")
+        if top_url.startswith(("http://", "https://")):
+            ext = (entry.get("ext") or "mp4").lower()
+            choices.append(
+                {
+                    "label": f"Original {ext.upper()}",
+                    "url": top_url,
+                    "ext": ext,
+                    "size": int(
+                        entry.get("filesize") or entry.get("filesize_approx") or 0
+                    ),
+                    "direct": "m3u8" not in top_url,
+                }
+            )
+
+    return choices
 
 
 def ytdlp_extract(url: str):
@@ -105,20 +153,29 @@ def ytdlp_extract(url: str):
         for entry in info["entries"]:
             if not entry:
                 continue
-            direct, ext = _pick_best_direct_url(entry)
-            if not direct:
+            choices = build_format_choices(entry)
+            if not choices:
                 continue
+            best = choices[0]
             title = entry.get("title") or "video"
-            fname = title if title.lower().endswith(f".{ext.lower()}") else f"{title}.{ext}"
-            details["contents"].append({"filename": fname, "path": "", "url": direct})
-            details["total_size"] += int(
-                entry.get("filesize") or entry.get("filesize_approx") or 0
+            ext = best["ext"]
+            fname = (
+                title if title.lower().endswith(f".{ext}") else f"{title}.{ext}"
             )
+            details["contents"].append(
+                {"filename": fname, "path": "", "url": best["url"]}
+            )
+            details["total_size"] += best["size"]
         return details if details["contents"] else None
 
-    direct, ext = _pick_best_direct_url(info)
-    if not direct:
+    choices = build_format_choices(info)
+    if not choices:
         return None
+    best = choices[0]
     title = info.get("title") or "video"
-    fname = title if title.lower().endswith(f".{ext.lower()}") else f"{title}.{ext}"
-    return {"url": direct, "filename": fname}
+    ext = best["ext"]
+    fname = title if title.lower().endswith(f".{ext}") else f"{title}.{ext}"
+    result = {"url": best["url"], "filename": fname}
+    if len(choices) > 1:
+        result["formats"] = choices
+    return result

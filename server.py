@@ -10,6 +10,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from api.generate import handler as api_handler  # noqa: E402
+from nesslink.status import get_engine_status  # noqa: E402
 
 
 class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
@@ -23,6 +24,9 @@ class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/generate":
             api_handler.do_GET(self)
+            return
+        if path == "/api/status":
+            self.send_json_response(get_engine_status(), 200)
             return
         if path == "/health":
             self.send_json_response({"status": "ok", "service": "ness-link"}, 200)
