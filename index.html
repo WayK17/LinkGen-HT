@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#000000" />
-  <meta name="description" content="NESS Link — Convierte enlaces de servidores de archivos en descargas directas al instante." />
+  <meta name="description" content="NESS Link — Extractor de descargas directas veloz y preciso dentro del ecosistema NESS." />
   <title>NESS Link — Extractor de Descargas Directas</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet"
   />
   <style>
@@ -36,10 +36,12 @@
       --text-subtle: #8b91a0;
       --border: rgba(199, 203, 212, 0.12);
       --border-strong: rgba(199, 203, 212, 0.22);
-      --glass-bg: rgba(28, 30, 34, 0.88);
+      --glass-bg: rgba(20, 21, 24, 0.82);
       --glass-border: rgba(199, 203, 212, 0.14);
-      --card-shadow: 0 10px 36px -4px rgba(0, 0, 0, 0.75);
+      --card-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.82);
+      --lift-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.9);
       --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
       --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
@@ -56,6 +58,11 @@
       font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+      overflow-x: clip;
+    }
+
+    [hidden] {
+      display: none !important;
     }
 
     body {
@@ -66,6 +73,46 @@
       flex-direction: column;
       line-height: 1.5;
       overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Atmospheric ambient canvas — lifts OLED black with subtle architectural depth */
+    .ambient-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .ambient-grid {
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(199, 203, 212, 0.09) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(ellipse 75% 60% at 50% 15%, #000 10%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 15%, #000 10%, transparent 80%);
+    }
+
+    .ambient-light-primary {
+      position: absolute;
+      top: -180px;
+      left: 50%;
+      width: 920px;
+      height: 520px;
+      transform: translateX(-50%);
+      background: radial-gradient(ellipse at center, rgba(116, 150, 245, 0.16) 0%, rgba(67, 97, 186, 0.06) 42%, transparent 72%);
+      animation: ambientDrift 14s var(--ease-in-out) infinite alternate;
+    }
+
+    .ambient-light-secondary {
+      position: absolute;
+      top: 40px;
+      right: -120px;
+      width: 520px;
+      height: 420px;
+      background: radial-gradient(ellipse at center, rgba(240, 114, 173, 0.085) 0%, transparent 70%);
+      animation: ambientDriftAlt 18s var(--ease-in-out) infinite alternate;
     }
 
     ::selection {
@@ -73,44 +120,32 @@
       color: #ffffff;
     }
 
-    /* Subtle scrollbar matching NESS surfaces */
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-    ::-webkit-scrollbar-track {
-      background: var(--background);
-    }
-    ::-webkit-scrollbar-thumb {
-      background: var(--surface-container-high);
-      border-radius: 999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: var(--surface-container-highest);
-    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--background); }
+    ::-webkit-scrollbar-thumb { background: var(--surface-container-high); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--surface-container-highest); }
 
-    /* Accessible focus ring */
     :focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
 
-    /* Header — matches NESS Cloud sticky glass bar */
+    /* Sticky Glass Header */
     .site-header {
       position: sticky;
       top: 0;
       z-index: 40;
       background-color: var(--glass-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--glass-border);
     }
 
     .header-inner {
-      max-width: 960px;
+      max-width: 1080px;
       margin: 0 auto;
-      padding: 0 20px;
-      height: 60px;
+      padding: 0 24px;
+      height: 64px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -120,30 +155,33 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
+      gap: 12px;
       text-decoration: none;
       color: var(--text-main);
       border-radius: 10px;
-      transition: opacity 180ms var(--ease-out-expo);
-    }
-    .brand:hover {
-      opacity: 0.92;
     }
 
     .brand-icon {
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       flex-shrink: 0;
-      transition: transform 260ms var(--ease-out-expo);
+      transition: transform 320ms var(--ease-out-expo);
     }
     .brand:hover .brand-icon {
-      transform: scale(1.06);
+      transform: rotate(-6deg) scale(1.06);
+    }
+    .brand-icon .node-pulse {
+      transform-origin: 32px 32px;
+      transition: transform 280ms var(--ease-out-expo);
+    }
+    .brand:hover .brand-icon .node-pulse {
+      transform: scale(1.28);
     }
 
     .brand-name {
-      font-size: 1.0625rem;
-      font-weight: 700;
-      letter-spacing: -0.025em;
+      font-size: 1.125rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
       display: flex;
       align-items: baseline;
       gap: 5px;
@@ -156,16 +194,46 @@
     .header-actions {
       display: flex;
       align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
       gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background-color: var(--surface-container);
+      border: 1px solid var(--border);
+      font-size: 0.78125rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--success);
+      position: relative;
+    }
+    .status-dot::after {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      border: 1.5px solid var(--success);
+      opacity: 0;
+      animation: statusRipple 2.6s var(--ease-out-expo) infinite;
     }
 
     .icon-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      height: 36px;
-      padding: 0 12px;
+      gap: 8px;
+      height: 38px;
+      padding: 0 14px;
       border-radius: 10px;
       background-color: var(--surface-container);
       border: 1px solid var(--border);
@@ -175,9 +243,9 @@
       font-weight: 500;
       text-decoration: none;
       cursor: pointer;
-      transition: background-color 160ms var(--ease-out-expo),
-                  color 160ms var(--ease-out-expo),
-                  border-color 160ms var(--ease-out-expo),
+      transition: background-color 180ms var(--ease-out-expo),
+                  color 180ms var(--ease-out-expo),
+                  border-color 180ms var(--ease-out-expo),
                   transform 140ms var(--ease-out-expo);
     }
     .icon-btn:hover {
@@ -189,88 +257,155 @@
       transform: scale(0.97);
     }
     .icon-btn.square {
-      width: 36px;
+      width: 38px;
       padding: 0;
     }
 
     .kbd {
       font-family: var(--font-mono);
-      font-size: 0.6875rem;
+      font-size: 0.7rem;
       font-weight: 500;
       color: var(--text-subtle);
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 4px 8px;
-      line-height: 1.2;
+      line-height: 1;
     }
 
-    /* Main Workspace */
+    /* Main Layout */
     .workspace {
+      position: relative;
+      z-index: 1;
       flex: 1;
       width: 100%;
-      max-width: 760px;
+      max-width: 1080px;
       margin: 0 auto;
-      padding: 48px 20px 64px;
+      padding: 44px 24px 64px;
       display: flex;
       flex-direction: column;
-      gap: 28px;
+      gap: 32px;
     }
 
-    /* Hero / Task Heading (Operate Mode: direct, concise, no eyebrow) */
-    .task-header {
+    /* Hero + Command Console Centerpiece */
+    .command-stage {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 20px;
+      animation: stageEnter 520ms var(--ease-out-expo);
+    }
+
+    .hero-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .hero-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 64ch;
     }
 
     .task-title {
-      font-size: 1.75rem;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.2;
+      font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.12;
       color: var(--text-main);
+      text-wrap: balance;
     }
 
     .task-desc {
-      font-size: 0.9375rem;
+      font-size: 0.975rem;
       color: var(--text-muted);
-      max-width: 62ch;
+      line-height: 1.55;
     }
 
-    /* Resolver Surface */
+    .hero-meta-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mini-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .mini-stat strong {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+    .mini-stat svg {
+      color: var(--accent);
+    }
+
+    /* Resolver Console Card */
     .resolver-panel {
+      position: relative;
+      overflow: hidden;
       background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
+      border-radius: 18px;
+      padding: 20px;
       box-shadow: var(--card-shadow);
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      transition: border-color 200ms var(--ease-out-expo);
+      gap: 14px;
+      transition: border-color 220ms var(--ease-out-expo);
     }
 
+    /* Animated top energy beam — quiet at rest, sweeps smoothly during extraction */
+    .resolver-panel::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, var(--accent) 35%, var(--accent-rose) 65%, transparent 100%);
+      background-size: 200% 100%;
+      opacity: 0.35;
+      transition: opacity 240ms var(--ease-out-expo);
+    }
     .resolver-panel:focus-within {
-      border-color: rgba(116, 150, 245, 0.45);
+      border-color: rgba(116, 150, 245, 0.42);
+    }
+    .resolver-panel:focus-within::before {
+      opacity: 0.85;
+    }
+    .resolver-panel.is-loading::before {
+      opacity: 1;
+      animation: beamSweep 1.2s linear infinite;
     }
 
     .input-row {
       display: flex;
       align-items: stretch;
-      gap: 10px;
+      gap: 12px;
     }
 
     .input-shell {
-      position: relative;
       flex: 1;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 0 8px 0 14px;
+      gap: 12px;
+      padding: 0 10px 0 16px;
       background-color: var(--surface-container);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 13px;
       transition: border-color 180ms var(--ease-out-expo),
                   background-color 180ms var(--ease-out-expo);
     }
@@ -285,22 +420,23 @@
       pointer-events: none;
       display: flex;
       flex-shrink: 0;
-      transition: color 180ms var(--ease-out-expo);
+      transition: color 200ms var(--ease-out-expo), transform 200ms var(--ease-out-expo);
     }
     .input-shell:focus-within .input-leading-icon {
       color: var(--accent);
+      transform: scale(1.08);
     }
 
     .link-input {
       flex: 1;
       min-width: 0;
-      height: 48px;
+      height: 52px;
       padding: 8px 0;
       background: transparent;
       border: none;
       color: var(--text-main);
       font-family: var(--font-sans);
-      font-size: 0.9375rem;
+      font-size: 0.96875rem;
       outline: none;
       caret-color: var(--accent);
     }
@@ -311,31 +447,33 @@
     .input-inline-actions {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
     .ghost-action {
-      height: 32px;
-      padding: 0 10px;
-      border-radius: 8px;
-      border: 1px solid transparent;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
       background: var(--surface-container-high);
       color: var(--text-muted);
       font-family: inherit;
-      font-size: 0.75rem;
+      font-size: 0.78125rem;
       font-weight: 500;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       cursor: pointer;
-      transition: background-color 150ms var(--ease-out-expo),
-                  color 150ms var(--ease-out-expo),
+      transition: background-color 160ms var(--ease-out-expo),
+                  color 160ms var(--ease-out-expo),
+                  border-color 160ms var(--ease-out-expo),
                   transform 140ms var(--ease-out-expo);
     }
     .ghost-action:hover {
       background: var(--surface-container-highest);
       color: var(--text-main);
+      border-color: var(--border-strong);
     }
     .ghost-action:active {
       transform: scale(0.96);
@@ -345,20 +483,20 @@
     }
 
     .primary-btn {
-      height: 48px;
-      padding: 0 22px;
-      border-radius: 12px;
-      border: 1px solid rgba(116, 150, 245, 0.35);
+      height: 52px;
+      padding: 0 24px;
+      border-radius: 13px;
+      border: 1px solid rgba(116, 150, 245, 0.45);
       background-color: var(--accent);
       color: #060913;
       font-family: inherit;
-      font-size: 0.9375rem;
-      font-weight: 600;
-      letter-spacing: -0.01em;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 9px;
       cursor: pointer;
       white-space: nowrap;
       transition: background-color 180ms var(--ease-out-expo),
@@ -366,27 +504,77 @@
                   box-shadow 180ms var(--ease-out-expo),
                   opacity 180ms var(--ease-out-expo);
     }
+    .primary-btn .btn-icon {
+      transition: transform 220ms var(--ease-out-expo);
+    }
     .primary-btn:hover:not(:disabled) {
       background-color: #88a6f8;
-      box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.65);
+      box-shadow: var(--lift-shadow);
+    }
+    .primary-btn:hover:not(:disabled) .btn-icon {
+      transform: translateX(3px);
     }
     .primary-btn:active:not(:disabled) {
       transform: scale(0.975);
     }
     .primary-btn:disabled {
-      opacity: 0.55;
+      opacity: 0.6;
       cursor: not-allowed;
     }
 
-    /* Meta strip below input: live host detection + password hint */
+    /* Expandable Password Drawer (smooth grid-template-rows animation) */
+    .password-drawer {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 260ms var(--ease-out-expo),
+                  opacity 200ms var(--ease-out-expo);
+    }
+    .password-drawer.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .password-drawer-inner {
+      overflow: hidden;
+    }
+    .password-field-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      margin-top: 2px;
+      background: var(--surface-container);
+      border: 1px solid rgba(240, 114, 173, 0.28);
+      border-radius: 11px;
+    }
+    .password-field-wrap svg {
+      color: var(--accent-rose);
+      flex-shrink: 0;
+    }
+    .password-input {
+      flex: 1;
+      height: 42px;
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      outline: none;
+      caret-color: var(--accent-rose);
+    }
+    .password-input::placeholder {
+      color: var(--text-subtle);
+    }
+
+    /* Meta Controls Strip */
     .resolver-meta {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 8px;
-      min-height: 24px;
-      font-size: 0.75rem;
+      gap: 10px;
+      min-height: 30px;
+      font-size: 0.78125rem;
       color: var(--text-subtle);
     }
 
@@ -394,17 +582,17 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 8px;
     }
 
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 4px 10px;
+      gap: 6px;
+      padding: 5px 11px;
       border-radius: 999px;
       font-size: 0.75rem;
-      font-weight: 500;
+      font-weight: 600;
       border: 1px solid var(--border);
       background: var(--surface-container);
       color: var(--text-muted);
@@ -412,34 +600,45 @@
     }
     .badge.accent {
       background: var(--accent-light);
-      border-color: rgba(116, 150, 245, 0.32);
+      border-color: rgba(116, 150, 245, 0.34);
       color: #a9c0fb;
     }
     .badge.rose {
       background: var(--accent-rose-light);
-      border-color: rgba(240, 114, 173, 0.32);
+      border-color: rgba(240, 114, 173, 0.34);
       color: #f7a4cb;
     }
     .badge.success {
       background: var(--success-light);
-      border-color: rgba(74, 222, 128, 0.28);
+      border-color: rgba(74, 222, 128, 0.3);
       color: #86efac;
     }
 
-    .meta-hint {
+    .pw-toggle-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      color: var(--text-subtle);
-    }
-    .meta-hint code {
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      background: var(--surface-container);
+      padding: 6px 12px;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      padding: 4px 8px;
-      border-radius: 6px;
+      background: var(--surface-container);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out-expo),
+                  color 160ms var(--ease-out-expo),
+                  border-color 160ms var(--ease-out-expo);
+    }
+    .pw-toggle-btn:hover {
+      background: var(--surface-container-high);
+      color: var(--text-main);
+    }
+    .pw-toggle-btn[aria-expanded="true"] {
+      background: var(--accent-rose-light);
+      border-color: rgba(240, 114, 173, 0.35);
+      color: #f7a4cb;
     }
 
     /* Results Region */
@@ -452,65 +651,106 @@
       display: none;
     }
 
-    /* Skeleton Loader */
-    .skeleton-card {
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      animation: surfaceReveal 240ms var(--ease-out-expo);
-    }
-    .skeleton-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .skel {
-      background: linear-gradient(
-        90deg,
-        var(--surface-container) 0%,
-        var(--surface-container-high) 50%,
-        var(--surface-container) 100%
-      );
-      background-size: 220% 100%;
-      animation: shimmer 1.4s ease-in-out infinite;
-      border-radius: 8px;
-    }
-    .skel-icon { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
-    .skel-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
-    .skel-title { height: 15px; width: 58%; }
-    .skel-sub { height: 12px; width: 82%; }
-    .skel-actions { display: flex; gap: 8px; }
-    .skel-btn { height: 38px; flex: 1; border-radius: 10px; }
-
-    /* Result Card (Single File) */
-    .result-card {
+    /* Focal Motion Moment: Live 3-Step Extraction Pipeline */
+    .pipeline-card {
       background-color: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 18px;
+      padding: 20px;
       box-shadow: var(--card-shadow);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 16px;
       animation: surfaceReveal 280ms var(--ease-out-expo);
+    }
+
+    .pipeline-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .pipe-step {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-container);
+      border: 1px solid var(--border);
+      font-size: 0.8125rem;
+      color: var(--text-subtle);
+      transition: border-color 220ms var(--ease-out-expo),
+                  color 220ms var(--ease-out-expo),
+                  background-color 220ms var(--ease-out-expo);
+    }
+    .pipe-step.active {
+      background: var(--accent-light);
+      border-color: rgba(116, 150, 245, 0.35);
+      color: var(--text-main);
+    }
+    .pipe-step.done {
+      background: var(--success-light);
+      border-color: rgba(74, 222, 128, 0.28);
+      color: #86efac;
+    }
+
+    .pipe-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-subtle);
+      flex-shrink: 0;
+    }
+    .pipe-step.active .pipe-dot {
+      background: var(--accent);
+      animation: pulseDot 1s ease-in-out infinite;
+    }
+    .pipe-step.done .pipe-dot {
+      background: var(--success);
+    }
+
+    .skeleton-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .skel {
+      background: linear-gradient(90deg, var(--surface-container) 0%, var(--surface-container-high) 50%, var(--surface-container) 100%);
+      background-size: 220% 100%;
+      animation: shimmer 1.35s ease-in-out infinite;
+      border-radius: 9px;
+    }
+    .skel-icon { width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; }
+    .skel-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .skel-title { height: 15px; width: 52%; }
+    .skel-sub { height: 12px; width: 78%; }
+
+    /* Result Card */
+    .result-card {
+      background-color: var(--surface);
+      border: 1px solid rgba(116, 150, 245, 0.28);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: var(--card-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      animation: resultArrive 360ms var(--ease-out-expo);
     }
 
     .result-head {
       display: flex;
       align-items: flex-start;
-      gap: 12px;
+      gap: 14px;
     }
 
     .file-well {
-      width: 42px;
-      height: 42px;
-      border-radius: 11px;
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
       background-color: var(--accent-light);
-      border: 1px solid rgba(116, 150, 245, 0.25);
+      border: 1px solid rgba(116, 150, 245, 0.28);
       color: var(--accent);
       display: flex;
       align-items: center;
@@ -523,20 +763,21 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
 
     .result-filename {
-      font-size: 0.975rem;
-      font-weight: 600;
+      font-size: 1.03125rem;
+      font-weight: 700;
       color: var(--text-main);
       word-break: break-word;
-      line-height: 1.35;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
     }
 
     .result-url-preview {
       font-family: var(--font-mono);
-      font-size: 0.75rem;
+      font-size: 0.78125rem;
       color: var(--text-subtle);
       white-space: nowrap;
       overflow: hidden;
@@ -546,33 +787,32 @@
     .result-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
     }
 
     .btn-action {
       flex: 1;
-      min-width: 140px;
-      min-height: 42px;
-      padding: 8px 14px;
-      border-radius: 10px;
+      min-width: 150px;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 11px;
       font-family: inherit;
-      font-size: 0.84375rem;
+      font-size: 0.875rem;
       font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 8px;
       text-decoration: none;
       cursor: pointer;
-      transition: background-color 160ms var(--ease-out-expo),
-                  border-color 160ms var(--ease-out-expo),
-                  color 160ms var(--ease-out-expo),
+      transition: background-color 180ms var(--ease-out-expo),
+                  border-color 180ms var(--ease-out-expo),
+                  color 180ms var(--ease-out-expo),
                   transform 140ms var(--ease-out-expo);
     }
     .btn-action:active {
       transform: scale(0.98);
     }
-
     .btn-action.primary {
       background-color: var(--accent);
       border: 1px solid rgba(116, 150, 245, 0.4);
@@ -586,7 +826,6 @@
       border-color: rgba(74, 222, 128, 0.45);
       color: #041309;
     }
-
     .btn-action.secondary {
       background-color: var(--surface-container);
       border: 1px solid var(--border);
@@ -597,14 +836,14 @@
       border-color: var(--border-strong);
     }
 
-    /* Folder / Multi-file List (NESS Cloud stacked row style) */
+    /* Folder / Multi-file List */
     .folder-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
-      padding-bottom: 12px;
+      padding-bottom: 14px;
       border-bottom: 1px solid var(--border);
     }
 
@@ -616,8 +855,8 @@
     }
 
     .folder-title {
-      font-size: 1rem;
-      font-weight: 600;
+      font-size: 1.03125rem;
+      font-weight: 700;
       color: var(--text-main);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -651,13 +890,13 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 10px 12px;
-      border-radius: 11px;
+      padding: 12px 14px;
+      border-radius: 12px;
       background-color: var(--surface-container);
       border: 1px solid var(--border);
-      transition: background-color 150ms var(--ease-out-expo),
-                  border-color 150ms var(--ease-out-expo);
-      animation: rowReveal 240ms var(--ease-out-expo) backwards;
+      transition: background-color 160ms var(--ease-out-expo),
+                  border-color 160ms var(--ease-out-expo);
+      animation: rowReveal 260ms var(--ease-out-expo) backwards;
     }
     .file-row:hover {
       background-color: var(--surface-container-high);
@@ -682,28 +921,28 @@
     .row-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       flex-shrink: 0;
     }
 
     .row-btn {
-      height: 30px;
-      padding: 0 10px;
+      height: 32px;
+      padding: 0 12px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text-muted);
       font-family: inherit;
       font-size: 0.75rem;
-      font-weight: 500;
+      font-weight: 600;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       cursor: pointer;
-      transition: background-color 150ms var(--ease-out-expo),
-                  color 150ms var(--ease-out-expo),
-                  border-color 150ms var(--ease-out-expo);
+      transition: background-color 160ms var(--ease-out-expo),
+                  color 160ms var(--ease-out-expo),
+                  border-color 160ms var(--ease-out-expo);
     }
     .row-btn:hover {
       background: var(--surface-container-highest);
@@ -712,7 +951,7 @@
     }
     .row-btn.primary {
       background: var(--accent-light);
-      border-color: rgba(116, 150, 245, 0.3);
+      border-color: rgba(116, 150, 245, 0.32);
       color: #a9c0fb;
     }
     .row-btn.primary:hover {
@@ -724,11 +963,11 @@
     .notice {
       display: flex;
       align-items: flex-start;
-      gap: 10px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      font-size: 0.8125rem;
-      line-height: 1.45;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      font-size: 0.84375rem;
+      line-height: 1.5;
       border: 1px solid var(--border);
       animation: surfaceReveal 240ms var(--ease-out-expo);
     }
@@ -739,7 +978,7 @@
     }
     .notice.error {
       background-color: var(--danger-light);
-      border-color: rgba(248, 113, 113, 0.3);
+      border-color: rgba(248, 113, 113, 0.32);
       color: #fecaca;
     }
     .notice-body {
@@ -749,7 +988,7 @@
       gap: 8px;
     }
     .notice-title {
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-main);
     }
     .notice-actions {
@@ -759,28 +998,41 @@
       margin-top: 2px;
     }
 
-    /* Sections (Recientes + Servidores compatibles) */
-    .section-block {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+    /* Coherent Asymmetric Lower Workbench Grid (1.25fr : 1fr) */
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
     }
 
-    .section-head {
+    .panel-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: var(--card-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      flex-wrap: wrap;
     }
 
     .section-heading {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      font-size: 0.9375rem;
-      font-weight: 600;
+      gap: 9px;
+      font-size: 0.96875rem;
+      font-weight: 700;
       color: var(--text-main);
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
     }
     .section-heading svg {
       color: var(--accent);
@@ -788,59 +1040,68 @@
 
     .text-btn {
       background: none;
-      border: none;
+      border: 1px solid transparent;
       color: var(--text-subtle);
       font-family: inherit;
-      font-size: 0.75rem;
+      font-size: 0.78125rem;
       font-weight: 500;
       cursor: pointer;
-      padding: 4px 8px;
-      border-radius: 7px;
-      transition: color 150ms var(--ease-out-expo), background-color 150ms var(--ease-out-expo);
+      padding: 6px 10px;
+      border-radius: 8px;
+      transition: color 160ms var(--ease-out-expo),
+                  background-color 160ms var(--ease-out-expo),
+                  border-color 160ms var(--ease-out-expo);
     }
     .text-btn:hover {
       color: var(--text-main);
       background: var(--surface-container);
+      border-color: var(--border);
     }
 
-    /* Recent History Rows (NESS Cloud list rhythm) */
+    /* History Rows — parent stays still, inner surface glides on hover (zero edge flicker) */
     .history-list {
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
     .history-item {
+      border-radius: 13px;
+    }
+
+    .history-surface {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 11px 14px;
-      border-radius: 12px;
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      transition: background-color 160ms var(--ease-out-expo),
-                  border-color 160ms var(--ease-out-expo);
-    }
-    .history-item:hover {
+      padding: 12px 14px;
+      border-radius: 13px;
       background-color: var(--surface-container);
+      border: 1px solid var(--border);
+      transition: transform 200ms var(--ease-out-expo),
+                  background-color 180ms var(--ease-out-expo),
+                  border-color 180ms var(--ease-out-expo);
+    }
+    .history-item:hover .history-surface {
+      transform: translateY(-2px);
+      background-color: var(--surface-container-high);
       border-color: var(--border-strong);
     }
 
     .history-main {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 12px;
       min-width: 0;
       flex: 1;
     }
 
     .history-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      background: var(--surface-container);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--surface);
       border: 1px solid var(--border);
       color: var(--accent);
       display: flex;
@@ -858,7 +1119,7 @@
 
     .history-name {
       font-size: 0.875rem;
-      font-weight: 500;
+      font-weight: 600;
       color: var(--text-main);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -873,39 +1134,115 @@
       gap: 6px;
     }
 
-    /* Supported Hosts Pill Strip */
+    /* Meaningful Empty State for Recientes */
+    .empty-history {
+      padding: 28px 18px;
+      border-radius: 13px;
+      background: var(--surface-container);
+      border: 1px dashed var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+    .empty-history-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--accent-light);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .empty-history-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    .empty-history-desc {
+      font-size: 0.8125rem;
+      color: var(--text-subtle);
+      max-width: 34ch;
+    }
+
+    /* Interactive Segmented Filter Tabs for Supported Hosts */
+    .host-tabs {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 11px;
+      background: var(--surface-container);
+      border: 1px solid var(--border);
+      width: 100%;
+    }
+
+    .host-tab {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      height: 32px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-subtle);
+      font-family: inherit;
+      font-size: 0.78125rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 180ms var(--ease-out-expo), background-color 180ms var(--ease-out-expo);
+    }
+    .host-tab:hover {
+      color: var(--text-main);
+    }
+    .host-tab[aria-selected="true"] {
+      background: var(--surface-container-highest);
+      color: var(--text-main);
+    }
+
     .hosts-wrap {
       display: flex;
       flex-wrap: wrap;
-      gap: 7px;
+      gap: 8px;
     }
 
     .host-chip {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
-      border-radius: 9px;
-      background-color: var(--surface);
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background-color: var(--surface-container);
       border: 1px solid var(--border);
       color: var(--text-muted);
-      font-size: 0.78125rem;
+      font-family: inherit;
+      font-size: 0.8125rem;
       font-weight: 500;
-      transition: border-color 160ms var(--ease-out-expo),
-                  background-color 160ms var(--ease-out-expo),
-                  color 160ms var(--ease-out-expo);
+      cursor: pointer;
+      transition: border-color 180ms var(--ease-out-expo),
+                  background-color 180ms var(--ease-out-expo),
+                  color 180ms var(--ease-out-expo),
+                  transform 140ms var(--ease-out-expo);
+      animation: chipIn 220ms var(--ease-out-expo) backwards;
     }
     .host-chip:hover {
-      background-color: var(--surface-container);
+      background-color: var(--surface-container-high);
       border-color: var(--border-strong);
       color: var(--text-main);
     }
+    .host-chip:active {
+      transform: scale(0.97);
+    }
     .host-dot {
-      width: 6px;
-      height: 6px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background-color: var(--accent);
-      opacity: 0.75;
+      opacity: 0.85;
     }
     .host-chip.featured .host-dot {
       background-color: var(--accent-rose);
@@ -914,14 +1251,16 @@
 
     /* Footer */
     .site-footer {
+      position: relative;
+      z-index: 1;
       border-top: 1px solid var(--border);
-      background-color: var(--background);
+      background-color: rgba(0, 0, 0, 0.72);
     }
 
     .footer-inner {
-      max-width: 960px;
+      max-width: 1080px;
       margin: 0 auto;
-      padding: 20px;
+      padding: 20px 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -943,7 +1282,7 @@
       color: var(--text-main);
     }
 
-    /* Toast Notification (replaces browser alert()) */
+    /* Toast Notification */
     .toast-region {
       position: fixed;
       bottom: 24px;
@@ -959,8 +1298,8 @@
       pointer-events: auto;
       display: inline-flex;
       align-items: center;
-      gap: 9px;
-      padding: 11px 15px;
+      gap: 10px;
+      padding: 12px 16px;
       border-radius: 12px;
       background-color: var(--surface-container);
       border: 1px solid var(--glass-border);
@@ -968,87 +1307,75 @@
       color: var(--text-main);
       font-size: 0.84375rem;
       font-weight: 500;
-      animation: toastIn 220ms var(--ease-out-expo);
+      animation: toastIn 240ms var(--ease-out-expo);
     }
     .toast.leaving {
       animation: toastOut 180ms var(--ease-out-expo) forwards;
     }
-    .toast svg {
-      color: var(--accent);
-      flex-shrink: 0;
-    }
-    .toast.success svg {
-      color: var(--success);
-    }
-    .toast.error svg {
-      color: var(--danger);
-    }
+    .toast svg { color: var(--accent); flex-shrink: 0; }
+    .toast.success svg { color: var(--success); }
+    .toast.error svg { color: var(--danger); }
 
-    /* Animations (purposeful, fast, exponential ease-out) */
+    /* Keyframes */
+    @keyframes ambientDrift {
+      0% { transform: translateX(-50%) translateY(0) scale(1); }
+      100% { transform: translateX(-46%) translateY(24px) scale(1.06); }
+    }
+    @keyframes ambientDriftAlt {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(-28px, 22px) scale(1.08); }
+    }
+    @keyframes statusRipple {
+      0% { transform: scale(0.9); opacity: 0.65; }
+      70% { transform: scale(1.9); opacity: 0; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+    @keyframes beamSweep {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    @keyframes stageEnter {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     @keyframes surfaceReveal {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-        filter: blur(4px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-        filter: blur(0);
-      }
+      from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+      to { opacity: 1; transform: translateY(0); filter: blur(0); }
     }
-
+    @keyframes resultArrive {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); filter: blur(5px); }
+      to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
     @keyframes rowReveal {
-      from {
-        opacity: 0;
-        transform: translateY(5px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-
+    @keyframes chipIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
     @keyframes badgePop {
-      from {
-        opacity: 0;
-        transform: scale(0.94);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
     }
-
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.82); }
+    }
     @keyframes shimmer {
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
     }
-
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
-
     @keyframes toastIn {
-      from {
-        opacity: 0;
-        transform: translateY(10px) scale(0.96);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
+      from { opacity: 0; transform: translateY(10px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
-
     @keyframes toastOut {
-      from {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-      to {
-        opacity: 0;
-        transform: translateY(6px) scale(0.96);
-      }
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(6px) scale(0.96); }
     }
 
     .spinner {
@@ -1072,51 +1399,48 @@
       border: 0;
     }
 
-    /* Responsive adjustments */
-    @media (max-width: 640px) {
-      .workspace {
-        padding: 32px 16px 48px;
-        gap: 24px;
+    /* Responsive Breakpoints */
+    @media (max-width: 900px) {
+      .workbench-grid {
+        grid-template-columns: 1fr;
       }
-      .task-title {
-        font-size: 1.45rem;
-      }
-      .input-row {
-        flex-direction: column;
-      }
-      .primary-btn {
-        width: 100%;
-      }
-      .result-actions {
-        flex-direction: column;
-      }
-      .btn-action {
-        width: 100%;
-        min-height: 44px;
-      }
-      .header-shortcut {
-        display: none;
-      }
-      .toast-region {
-        left: 16px;
-        right: 16px;
-        bottom: 16px;
-      }
-      .toast {
-        width: 100%;
+      .pipeline-steps {
+        grid-template-columns: 1fr;
       }
     }
 
+    @media (max-width: 640px) {
+      .header-inner { padding: 0 16px; }
+      .workspace { padding: 28px 16px 48px; gap: 24px; }
+      .status-pill, .header-shortcut { display: none; }
+      .input-row { flex-direction: column; }
+      .primary-btn { width: 100%; }
+      .result-actions { flex-direction: column; }
+      .btn-action { width: 100%; min-height: 44px; }
+      .history-surface { flex-wrap: wrap; }
+      .history-surface .row-actions { width: 100%; justify-content: flex-end; }
+      .toast-region { left: 16px; right: 16px; bottom: 16px; }
+      .toast { width: 100%; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
+      .ambient-light-primary, .ambient-light-secondary, .status-dot::after, .resolver-panel.is-loading::before {
+        animation: none !important;
+      }
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
+        transition-duration: 120ms !important;
       }
     }
   </style>
 </head>
 <body>
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="ambient-grid"></div>
+    <div class="ambient-light-primary"></div>
+    <div class="ambient-light-secondary"></div>
+  </div>
+
   <header class="site-header">
     <div class="header-inner">
       <a href="/" class="brand" aria-label="NESS Link — Inicio">
@@ -1131,15 +1455,19 @@
               <stop offset="100%" stop-color="#4361ba"/>
             </linearGradient>
           </defs>
-          <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#hdr-bg)" stroke="#7496f5" stroke-opacity="0.3" stroke-width="1.5"/>
+          <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#hdr-bg)" stroke="#7496f5" stroke-opacity="0.32" stroke-width="1.5"/>
           <path d="M35.5 22.5L40.5 17.5C43.8137 14.1863 49.1863 14.1863 52.5 17.5C55.8137 20.8137 55.8137 26.1863 52.5 29.5L43.5 38.5C40.1863 41.8137 34.8137 41.8137 31.5 38.5" stroke="url(#hdr-accent)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 2) scale(0.92)"/>
           <path d="M28.5 41.5L23.5 46.5C20.1863 49.8137 14.8137 49.8137 11.5 46.5C8.18629 43.1863 8.18629 37.8137 11.5 34.5L20.5 25.5C23.8137 22.1863 29.1863 22.1863 32.5 25.5" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(4 -2) scale(0.92)"/>
-          <circle cx="32" cy="32" r="3" fill="#f072ad"/>
+          <circle class="node-pulse" cx="32" cy="32" r="3.2" fill="#f072ad"/>
         </svg>
         <span class="brand-name">NESS <span class="brand-sub">Link</span></span>
       </a>
 
       <div class="header-actions">
+        <div class="status-pill" aria-label="Estado del servicio: activo">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Motor activo</span>
+        </div>
         <button type="button" id="focus-shortcut-btn" class="icon-btn header-shortcut" title="Enfocar barra de enlace (Ctrl+K)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
@@ -1166,112 +1494,151 @@
   </header>
 
   <main class="workspace">
-    <section class="task-header">
-      <h1 class="task-title">Descargas directas sin esperas</h1>
-      <p class="task-desc">
-        Pega un enlace de archivo o carpeta para obtener la URL directa lista para descargar o enviar a tu gestor favorito.
-      </p>
-    </section>
-
-    <form id="resolver-form" class="resolver-panel" novalidate>
-      <div class="input-row">
-        <div class="input-shell">
-          <span class="input-leading-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+    <section class="command-stage">
+      <div class="hero-head">
+        <div class="hero-copy">
+          <h1 class="task-title">Descargas directas sin esperas</h1>
+          <p class="task-desc">
+            Resuelve enlaces de archivos y carpetas en segundos. Copia la URL directa o envíala a tu gestor de descargas favorito.
+          </p>
+        </div>
+        <div class="hero-meta-stats">
+          <div class="mini-stat">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/>
             </svg>
-          </span>
-          <label for="universal-link-input" class="sr-only">Enlace del archivo o carpeta</label>
-          <input
-            id="universal-link-input"
-            type="url"
-            inputmode="url"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="https://transfer.it/t/... o cualquier servidor compatible"
-            class="link-input"
-          />
-          <div class="input-inline-actions">
-            <button type="button" id="paste-btn" class="ghost-action" title="Pegar desde el portapapeles">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
-                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+            <strong>15+</strong> servidores
+          </div>
+          <div class="mini-stat">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+            </svg>
+            <strong>Carpetas</strong> y contraseñas
+          </div>
+        </div>
+      </div>
+
+      <form id="resolver-form" class="resolver-panel" novalidate>
+        <div class="input-row">
+          <div class="input-shell">
+            <span class="input-leading-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
               </svg>
-              <span>Pegar</span>
-            </button>
-            <button type="button" id="clear-btn" class="ghost-action" title="Limpiar campo" hidden>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M18 6 6 18"/>
-                <path d="m6 6 12 12"/>
+            </span>
+            <label for="universal-link-input" class="sr-only">Enlace del archivo o carpeta</label>
+            <input
+              id="universal-link-input"
+              type="url"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="https://transfer.it/t/... o cualquier servidor compatible"
+              class="link-input"
+            />
+            <div class="input-inline-actions">
+              <button type="button" id="paste-btn" class="ghost-action" title="Pegar desde el portapapeles">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                </svg>
+                <span>Pegar</span>
+              </button>
+              <button type="button" id="clear-btn" class="ghost-action" title="Limpiar campo" hidden>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                </svg>
+                <span class="sr-only">Limpiar</span>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="generate-button" class="primary-btn">
+            <span class="btn-label">Extraer enlace</span>
+            <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+            </svg>
+          </button>
+        </div>
+
+        <div id="password-drawer" class="password-drawer" aria-hidden="true">
+          <div class="password-drawer-inner">
+            <div class="password-field-wrap">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
               </svg>
-              <span class="sr-only">Limpiar</span>
-            </button>
+              <label for="link-password-input" class="sr-only">Contraseña opcional del enlace</label>
+              <input
+                id="link-password-input"
+                type="text"
+                autocomplete="off"
+                placeholder="Contraseña opcional (se enviará automáticamente como enlace::contraseña)"
+                class="password-input"
+              />
+            </div>
           </div>
         </div>
 
-        <button type="submit" id="generate-button" class="primary-btn">
-          <span class="btn-label">Extraer enlace</span>
-          <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 12h14"/>
-            <path d="m12 5 7 7-7 7"/>
-          </svg>
-        </button>
-      </div>
+        <div class="resolver-meta">
+          <div id="live-badges" class="meta-badges" aria-live="polite"></div>
+          <button type="button" id="pw-toggle-btn" class="pw-toggle-btn" aria-expanded="false" aria-controls="password-drawer">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span>¿Tiene contraseña?</span>
+          </button>
+        </div>
+      </form>
 
-      <div class="resolver-meta">
-        <div id="live-badges" class="meta-badges" aria-live="polite"></div>
-        <span class="meta-hint">
-          Con contraseña: <code>enlace::contraseña</code>
-        </span>
-      </div>
-    </form>
-
-    <section id="results-container" class="results-region" aria-live="polite" aria-atomic="true"></section>
-
-    <section id="history-section" class="section-block" hidden>
-      <div class="section-head">
-        <h2 class="section-heading">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <polyline points="12 6 12 12 16 14"/>
-          </svg>
-          <span>Recientes</span>
-          <span id="history-count" class="count-pill">0</span>
-        </h2>
-        <button type="button" id="clear-history-btn" class="text-btn">Limpiar historial</button>
-      </div>
-      <ul id="history-list" class="history-list"></ul>
+      <section id="results-container" class="results-region" aria-live="polite" aria-atomic="true"></section>
     </section>
 
-    <section class="section-block" aria-labelledby="hosts-heading">
-      <div class="section-head">
-        <h2 id="hosts-heading" class="section-heading">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect width="20" height="8" x="2" y="2" rx="2" ry="2"/>
-            <rect width="20" height="8" x="2" y="14" rx="2" ry="2"/>
-            <line x1="6" x2="6.01" y1="6" y2="6"/>
-            <line x1="6" x2="6.01" y1="18" y2="18"/>
-          </svg>
-          <span>Servidores compatibles</span>
-        </h2>
+    <section class="workbench-grid" aria-label="Actividad reciente y servidores compatibles">
+      <div class="panel-card">
+        <div class="panel-head">
+          <h2 class="section-heading">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+            </svg>
+            <span>Actividad reciente</span>
+            <span id="history-count" class="count-pill">0</span>
+          </h2>
+          <button type="button" id="clear-history-btn" class="text-btn" hidden>Limpiar</button>
+        </div>
+
+        <ul id="history-list" class="history-list"></ul>
+        <div id="history-empty" class="empty-history">
+          <div class="empty-history-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+            </svg>
+          </div>
+          <div class="empty-history-title">Sin extracciones todavía</div>
+          <p class="empty-history-desc">Los enlaces que resuelvas aparecerán aquí para volver a copiarlos o abrirlos en un clic.</p>
+        </div>
       </div>
-      <div class="hosts-wrap">
-        <span class="host-chip featured"><span class="host-dot" aria-hidden="true"></span>Transfer.it</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>MediaFire</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>GoFile</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>PixelDrain</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>Buzzheavier</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>TeraBox</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>1fichier</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>WeTransfer</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>SwissTransfer</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>GitHub</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>Yandex Disk</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>OneDrive</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>pCloud</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>KrakenFiles</span>
-        <span class="host-chip"><span class="host-dot" aria-hidden="true"></span>Streamtape</span>
+
+      <div class="panel-card">
+        <div class="panel-head">
+          <h2 class="section-heading">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/>
+              <line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>
+            </svg>
+            <span>Servidores compatibles</span>
+          </h2>
+        </div>
+
+        <div class="host-tabs" role="tablist" aria-label="Filtrar servidores por categoría">
+          <button type="button" class="host-tab" role="tab" aria-selected="true" data-cat="all">Todos</button>
+          <button type="button" class="host-tab" role="tab" aria-selected="false" data-cat="transfer">Transfer</button>
+          <button type="button" class="host-tab" role="tab" aria-selected="false" data-cat="cloud">Nube</button>
+          <button type="button" class="host-tab" role="tab" aria-selected="false" data-cat="media">Video</button>
+        </div>
+
+        <div id="hosts-wrap" class="hosts-wrap" role="tabpanel"></div>
       </div>
     </section>
   </main>
@@ -1287,8 +1654,7 @@
       >
         <span>GitHub</span>
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M7 7h10v10"/>
-          <path d="M7 17 17 7"/>
+          <path d="M7 7h10v10"/><path d="M7 17 17 7"/>
         </svg>
       </a>
     </div>
@@ -1299,39 +1665,44 @@
   <script>
     const form = document.getElementById('resolver-form');
     const linkInput = document.getElementById('universal-link-input');
+    const pwInput = document.getElementById('link-password-input');
+    const pwDrawer = document.getElementById('password-drawer');
+    const pwToggleBtn = document.getElementById('pw-toggle-btn');
     const generateButton = document.getElementById('generate-button');
     const pasteBtn = document.getElementById('paste-btn');
     const clearBtn = document.getElementById('clear-btn');
     const focusShortcutBtn = document.getElementById('focus-shortcut-btn');
     const liveBadges = document.getElementById('live-badges');
     const resultsContainer = document.getElementById('results-container');
-    const historySection = document.getElementById('history-section');
     const historyList = document.getElementById('history-list');
+    const historyEmpty = document.getElementById('history-empty');
     const historyCount = document.getElementById('history-count');
     const clearHistoryBtn = document.getElementById('clear-history-btn');
+    const hostsWrap = document.getElementById('hosts-wrap');
+    const hostTabs = document.querySelectorAll('.host-tab');
     const toastRegion = document.getElementById('toast-region');
 
     const HISTORY_KEY = 'ness_link_history_v1';
     const MAX_HISTORY = 5;
+    let pipelineTimer = null;
 
-    const KNOWN_HOSTS = [
-      { match: /transfer\.it/i, name: 'Transfer.it', featured: true },
-      { match: /mediafire\.com/i, name: 'MediaFire' },
-      { match: /gofile\.io/i, name: 'GoFile' },
-      { match: /pixeldra(\.in|in\.com)/i, name: 'PixelDrain' },
-      { match: /buzzheavier\.com/i, name: 'Buzzheavier' },
-      { match: /(terabox|1024tera|nephobox|4funbox|terasharelink)/i, name: 'TeraBox' },
-      { match: /1fichier\.com/i, name: '1fichier' },
-      { match: /(wetransfer\.com|we\.tl)/i, name: 'WeTransfer' },
-      { match: /swisstransfer\.com/i, name: 'SwissTransfer' },
-      { match: /github\.com/i, name: 'GitHub' },
-      { match: /(yadi\.sk|disk\.yandex)/i, name: 'Yandex Disk' },
-      { match: /1drv\.ms/i, name: 'OneDrive' },
-      { match: /pcloud\.link/i, name: 'pCloud' },
-      { match: /krakenfiles\.com/i, name: 'KrakenFiles' },
-      { match: /streamta(pe|\.pe)/i, name: 'Streamtape' },
-      { match: /fuckingfast\.co/i, name: 'FuckingFast' },
-      { match: /fireload\.com/i, name: 'Fireload' },
+    const HOSTS_CATALOG = [
+      { name: 'Transfer.it', cat: 'transfer', featured: true, sample: 'https://transfer.it/t/...', match: /transfer\.it/i },
+      { name: 'WeTransfer', cat: 'transfer', sample: 'https://we.tl/...', match: /(wetransfer\.com|we\.tl)/i },
+      { name: 'SwissTransfer', cat: 'transfer', sample: 'https://www.swisstransfer.com/d/...', match: /swisstransfer\.com/i },
+      { name: 'GoFile', cat: 'cloud', sample: 'https://gofile.io/d/...', match: /gofile\.io/i },
+      { name: 'MediaFire', cat: 'cloud', sample: 'https://www.mediafire.com/file/...', match: /mediafire\.com/i },
+      { name: 'PixelDrain', cat: 'cloud', sample: 'https://pixeldrain.com/u/...', match: /pixeldra(\.in|in\.com)/i },
+      { name: 'Buzzheavier', cat: 'cloud', sample: 'https://buzzheavier.com/...', match: /buzzheavier\.com/i },
+      { name: 'TeraBox', cat: 'cloud', sample: 'https://terabox.com/s/...', match: /(terabox|1024tera|nephobox|4funbox|terasharelink)/i },
+      { name: '1fichier', cat: 'cloud', sample: 'https://1fichier.com/?...', match: /1fichier\.com/i },
+      { name: 'GitHub', cat: 'cloud', sample: 'https://github.com/user/repo/releases/...', match: /github\.com/i },
+      { name: 'Yandex Disk', cat: 'cloud', sample: 'https://disk.yandex.com/d/...', match: /(yadi\.sk|disk\.yandex)/i },
+      { name: 'OneDrive', cat: 'cloud', sample: 'https://1drv.ms/...', match: /1drv\.ms/i },
+      { name: 'pCloud', cat: 'cloud', sample: 'https://u.pcloud.link/...', match: /pcloud\.link/i },
+      { name: 'KrakenFiles', cat: 'media', sample: 'https://krakenfiles.com/view/...', match: /krakenfiles\.com/i },
+      { name: 'Streamtape', cat: 'media', sample: 'https://streamtape.com/v/...', match: /streamta(pe|\.pe)/i },
+      { name: 'DoodStream', cat: 'media', sample: 'https://doodstream.com/d/...', match: /(dood|ds2play|d0o0d)/i },
     ];
 
     const ICONS = {
@@ -1347,7 +1718,7 @@
 
     function detectHost(rawUrl) {
       const clean = (rawUrl || '').split('::')[0].trim();
-      for (const host of KNOWN_HOSTS) {
+      for (const host of HOSTS_CATALOG) {
         if (host.match.test(clean)) return host;
       }
       try {
@@ -1369,8 +1740,7 @@
     function showToast(message, variant = 'info') {
       const toast = document.createElement('div');
       toast.className = `toast ${variant}`;
-      const iconSvg = variant === 'success' ? ICONS.check : variant === 'error' ? ICONS.alert : ICONS.copy;
-      toast.innerHTML = iconSvg;
+      toast.innerHTML = variant === 'success' ? ICONS.check : variant === 'error' ? ICONS.alert : ICONS.copy;
       const text = document.createElement('span');
       text.textContent = message;
       toast.appendChild(text);
@@ -1406,6 +1776,7 @@
 
     function updateInputMeta() {
       const val = linkInput.value.trim();
+      const pw = pwInput.value.trim();
       clearBtn.hidden = !val;
       pasteBtn.hidden = Boolean(val);
       liveBadges.replaceChildren();
@@ -1418,20 +1789,28 @@
         badge.textContent = host.name;
         liveBadges.appendChild(badge);
       }
-      if (val.includes('::')) {
+      if (val.includes('::') || pw) {
         const pwBadge = document.createElement('span');
         pwBadge.className = 'badge rose';
-        pwBadge.innerHTML = `${ICONS.lock}<span>Contraseña detectada</span>`;
+        pwBadge.innerHTML = `${ICONS.lock}<span>Con contraseña</span>`;
         liveBadges.appendChild(pwBadge);
       }
     }
 
     function setLoadingState(isLoading) {
+      clearInterval(pipelineTimer);
       generateButton.disabled = isLoading;
+      form.classList.toggle('is-loading', isLoading);
+
       if (isLoading) {
         generateButton.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Extrayendo…</span>';
         resultsContainer.innerHTML = `
-          <div class="skeleton-card" role="status" aria-busy="true" aria-label="Extrayendo enlace directo">
+          <div class="pipeline-card" role="status" aria-busy="true" aria-label="Extrayendo enlace directo">
+            <div class="pipeline-steps">
+              <div class="pipe-step active" data-step="0"><span class="pipe-dot"></span><span>Conectando servidor</span></div>
+              <div class="pipe-step" data-step="1"><span class="pipe-dot"></span><span>Analizando metadatos</span></div>
+              <div class="pipe-step" data-step="2"><span class="pipe-dot"></span><span>Generando URL directa</span></div>
+            </div>
             <div class="skeleton-row">
               <div class="skel skel-icon"></div>
               <div class="skel-lines">
@@ -1439,15 +1818,24 @@
                 <div class="skel skel-sub"></div>
               </div>
             </div>
-            <div class="skel-actions">
-              <div class="skel skel-btn"></div>
-              <div class="skel skel-btn"></div>
-            </div>
           </div>`;
+
+        let currentStep = 0;
+        pipelineTimer = setInterval(() => {
+          const steps = resultsContainer.querySelectorAll('.pipe-step');
+          if (!steps.length || currentStep >= 2) {
+            clearInterval(pipelineTimer);
+            return;
+          }
+          steps[currentStep].classList.remove('active');
+          steps[currentStep].classList.add('done');
+          currentStep += 1;
+          steps[currentStep].classList.add('active');
+        }, 550);
       } else {
         generateButton.innerHTML = `
           <span class="btn-label">Extraer enlace</span>
-          <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
           </svg>`;
       }
@@ -1469,7 +1857,6 @@
 
       const desc = document.createElement('div');
       desc.textContent = message;
-
       body.append(title, desc);
 
       const cleanUrl = (originalUrl || '').split('::')[0].trim();
@@ -1506,7 +1893,6 @@
       const host = detectHost(originalUrl);
       const isGofile = /gofile\.io/i.test(originalUrl);
 
-      // Caso 1: Carpeta / múltiples archivos
       if (data && Array.isArray(data.contents)) {
         const card = document.createElement('div');
         card.className = 'result-card';
@@ -1525,9 +1911,7 @@
         const countEl = document.createElement('span');
         countEl.className = 'count-pill';
         const sizeStr = formatBytes(data.total_size);
-        countEl.textContent = sizeStr
-          ? `${data.contents.length} archivos · ${sizeStr}`
-          : `${data.contents.length} archivos`;
+        countEl.textContent = sizeStr ? `${data.contents.length} archivos · ${sizeStr}` : `${data.contents.length} archivos`;
 
         titleGroup.append(titleEl, countEl);
 
@@ -1596,13 +1980,8 @@
         return;
       }
 
-      // Caso 2: Archivo individual
-      const link = typeof data === 'string'
-        ? data
-        : (data?.url || (Array.isArray(data) ? data[0] : null));
-      const fileName = (data && typeof data === 'object' && data.filename)
-        ? data.filename
-        : 'Enlace directo listo';
+      const link = typeof data === 'string' ? data : (data?.url || (Array.isArray(data) ? data[0] : null));
+      const fileName = (data && typeof data === 'object' && data.filename) ? data.filename : 'Enlace directo listo';
 
       if (!link) {
         renderError('La respuesta del servidor no tuvo un formato reconocible.', originalUrl);
@@ -1632,7 +2011,6 @@
       urlEl.title = link;
 
       info.append(nameEl, urlEl);
-
       head.append(well, info);
 
       if (host) {
@@ -1678,8 +2056,7 @@
 
     function loadHistory() {
       try {
-        const raw = localStorage.getItem(HISTORY_KEY);
-        const items = JSON.parse(raw || '[]');
+        const items = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
         return Array.isArray(items) ? items : [];
       } catch {
         return [];
@@ -1689,10 +2066,7 @@
     function saveToHistory(entry) {
       if (!entry.url) return;
       const items = loadHistory().filter(item => item.originalUrl !== entry.originalUrl);
-      items.unshift({
-        ...entry,
-        ts: Date.now(),
-      });
+      items.unshift({ ...entry, ts: Date.now() });
       try {
         localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY)));
       } catch {}
@@ -1713,11 +2087,15 @@
       const items = loadHistory();
       historyList.replaceChildren();
       historyCount.textContent = String(items.length);
-      historySection.hidden = items.length === 0;
+      historyEmpty.hidden = items.length > 0;
+      clearHistoryBtn.hidden = items.length === 0;
 
       items.forEach(item => {
         const li = document.createElement('li');
         li.className = 'history-item';
+
+        const surface = document.createElement('div');
+        surface.className = 'history-surface';
 
         const main = document.createElement('div');
         main.className = 'history-main';
@@ -1744,12 +2122,6 @@
         const actions = document.createElement('div');
         actions.className = 'row-actions';
 
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'row-btn primary';
-        copyBtn.innerHTML = `${ICONS.copy}<span>Copiar</span>`;
-        copyBtn.addEventListener('click', () => copyText(item.url, copyBtn));
-
         const dlA = document.createElement('a');
         dlA.href = item.url;
         dlA.target = '_blank';
@@ -1757,19 +2129,72 @@
         dlA.className = 'row-btn';
         dlA.innerHTML = `${ICONS.download}<span>Abrir</span>`;
 
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'row-btn primary';
+        copyBtn.innerHTML = `${ICONS.copy}<span>Copiar</span>`;
+        copyBtn.addEventListener('click', () => copyText(item.url, copyBtn));
+
         actions.append(dlA, copyBtn);
-        li.append(main, actions);
+        surface.append(main, actions);
+        li.appendChild(surface);
         historyList.appendChild(li);
       });
     }
 
+    function renderHosts(category = 'all') {
+      hostsWrap.replaceChildren();
+      const filtered = category === 'all'
+        ? HOSTS_CATALOG
+        : HOSTS_CATALOG.filter(h => h.cat === category);
+
+      filtered.forEach((host, idx) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `host-chip${host.featured ? ' featured' : ''}`;
+        chip.style.animationDelay = `${Math.min(idx * 22, 160)}ms`;
+        chip.title = `Ejemplo: ${host.sample}`;
+        chip.innerHTML = `<span class="host-dot" aria-hidden="true"></span><span>${host.name}</span>`;
+        chip.addEventListener('click', () => {
+          linkInput.placeholder = host.sample;
+          linkInput.focus();
+          showToast(`Pega tu enlace de ${host.name}`);
+        });
+        hostsWrap.appendChild(chip);
+      });
+    }
+
+    hostTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        hostTabs.forEach(t => t.setAttribute('aria-selected', 'false'));
+        tab.setAttribute('aria-selected', 'true');
+        renderHosts(tab.dataset.cat);
+      });
+    });
+
+    pwToggleBtn.addEventListener('click', () => {
+      const isOpen = pwDrawer.classList.toggle('open');
+      pwToggleBtn.setAttribute('aria-expanded', String(isOpen));
+      pwDrawer.setAttribute('aria-hidden', String(!isOpen));
+      if (isOpen) {
+        setTimeout(() => pwInput.focus(), 120);
+      } else {
+        pwInput.value = '';
+        updateInputMeta();
+      }
+    });
+
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const url = linkInput.value.trim();
+      let url = linkInput.value.trim();
+      const pw = pwInput.value.trim();
       if (!url) {
         renderError('Introduce un enlace válido antes de continuar.');
         linkInput.focus();
         return;
+      }
+      if (pw && !url.includes('::')) {
+        url = `${url}::${pw}`;
       }
 
       setLoadingState(true);
@@ -1789,6 +2214,7 @@
     });
 
     linkInput.addEventListener('input', updateInputMeta);
+    pwInput.addEventListener('input', updateInputMeta);
 
     pasteBtn.addEventListener('click', async () => {
       try {
@@ -1835,6 +2261,7 @@
       }
     });
 
+    renderHosts('all');
     renderHistory();
     updateInputMeta();
   </script>
