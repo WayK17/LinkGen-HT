@@ -5,8 +5,9 @@
 # ===============================================================
 from http.server import BaseHTTPRequestHandler
 import json
+from functools import lru_cache
 from urllib.parse import urlparse, parse_qs, quote
-from re import findall, match, search
+from re import findall, match, search, sub
 from json import loads
 from lxml.etree import HTML
 from cloudscraper import create_scraper
@@ -15,7 +16,7 @@ from http.cookiejar import MozillaCookieJar
 from os import environ, path as ospath
 from requests import Session, post, get
 from requests.adapters import HTTPAdapter
-from time import sleep
+from time import sleep, time
 from urllib3.util.retry import Retry
 from uuid import uuid4
 from base64 import b64decode, b64encode
@@ -27,8 +28,10 @@ class DirectDownloadLinkException(Exception):
     pass
 
 class Config:
-    FILELION_API = ""
-    STREAMWISH_API = ""
+    FILELION_API = environ.get("FILELION_API", "")
+    STREAMWISH_API = environ.get("STREAMWISH_API", "")
+    DEBRID_LINK_API = environ.get("DEBRID_LINK_API", "")
+    INSTADL_API = environ.get("INSTADL_API", "")
 
 PASSWORD_ERROR_MESSAGE = "Este enlace está protegido por contraseña. Por favor, usa el formato: {0}::contraseña"
 user_agent = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:122.0) Gecko/20100101 Firefox/122.0")
@@ -394,41 +397,44 @@ def get_captcha_token(session, params):
 
 def buzzheavier(url):
     """
-    Generate a direct download link for buzzheavier URLs.
-    @param link: URL from buzzheavier
-    @return: Direct download link
+    Generate a direct download link for buzzheavier / bzzhr URLs.
     """
-    pattern = r'^https?://buzzheavier\.com/[a-zA-Z0-9]+$'
+    pattern = r"^https?://(?:buzzheavier\.com|bzzhr\.(?:co|to))/[a-zA-Z0-9]+$"
     if not match(pattern, url):
         return url
-    def _bhscraper(url, folder=False):
-        session = Session()
-        if "/download" not in url:
-            url += "/download"
-        url = url.strip()
-        session.headers.update(
-            {
-                "referer": url.split("/download")[0],
-                "hx-current-url": url.split("/download")[0],
-                "hx-request": "true",
-                "priority": "u=1, i",
-            }
-        )
+    host = f"https://{urlparse(url).netloc}"
+
+    def _bhscraper(session, target_url, folder=False):
+        if "/download" not in target_url:
+            target_url += "/download"
+        target_url = target_url.strip()
+        headers = {
+            "referer": target_url.split("/download")[0],
+            "hx-current-url": target_url.split("/download")[0],
+            "hx-request": "true",
+            "priority": "u=1, i",
+        }
         try:
-            response = session.get(url)
-            d_url = response.headers.get("Hx-Redirect")
+            response = session.get(target_url, headers=headers, allow_redirects=False)
+            d_url = (
+                response.headers.get("Hx-Redirect")
+                or response.headers.get("location")
+                or ""
+            ).strip()
             if not d_url:
                 if not folder:
-                    raise DirectDownloadLinkException(f"ERROR: Gagal mendapatkan data")
-                return
+                    raise DirectDownloadLinkException("ERROR: No download link found")
+                return None
             return d_url
+        except DirectDownloadLinkException:
+            raise
         except Exception as e:
             raise DirectDownloadLinkException(f"ERROR: {str(e)}") from e
 
-    with Session() as session:
+    with create_scraper() as session:
         tree = HTML(session.get(url).text)
-        if link := tree.xpath("//a[contains(@class, 'link-button') and contains(@class, 'gay-button')]/@hx-get"):
-            return _bhscraper("https://buzzheavier.com" + link[0])
+        if link := tree.xpath("//a[contains(@hx-get, 'download')]/@hx-get"):
+            return _bhscraper(session, f"{host}{link[0].strip()}")
         elif folders := tree.xpath("//tbody[@id='tbody']/tr"):
             details = {"contents": [], "title": "", "total_size": 0}
             for data in folders:
@@ -436,18 +442,19 @@ def buzzheavier(url):
                     filename = data.xpath(".//a")[0].text.strip()
                     _id = data.xpath(".//a")[0].attrib.get("href", "").strip()
                     size = data.xpath(".//td[@class='text-center']/text()")[0].strip()
-                    url = _bhscraper(f"https://buzzheavier.com{_id}", True)
-                    item = {
-                        "path": "",
-                        "filename": filename,
-                        "url": url,
-                        }            
-                    details["contents"].append(item) 
-                    size = speed_string_to_bytes(size)
-                    details["total_size"] += size
-                except:
+                    item_url = _bhscraper(session, f"{host}{_id}", True)
+                    if not item_url:
+                        continue
+                    details["contents"].append(
+                        {"path": "", "filename": filename, "url": item_url}
+                    )
+                    details["total_size"] += speed_string_to_bytes(size)
+                except Exception:
                     continue
-            details["title"] = tree.xpath("//span/text()")[0].strip()
+            if titles := tree.xpath("//span/text()"):
+                details["title"] = titles[0].strip()
+            if not details["contents"]:
+                raise DirectDownloadLinkException("ERROR: No download link found")
             return details
         else:
             raise DirectDownloadLinkException("ERROR: No download link found")
@@ -793,10 +800,15 @@ def pixeldrain(url):
     try:
         url = url.rstrip("/")
         code = url.split("/")[-1].split("?", 1)[0]
-        response = get("https://pd.cybar.xyz/", allow_redirects=True)
-        return response.url + code
+        try:
+            response = get("https://cdn.pixeldrain.eu.cc/", allow_redirects=True, timeout=10)
+            if response.status_code < 400 and response.url:
+                return response.url.rstrip("/") + "/" + code
+        except Exception:
+            pass
+        return f"https://pixeldrain.com/api/file/{code}?download"
     except Exception as e:
-        raise DirectDownloadLinkException("ERROR: Direct link not found")
+        raise DirectDownloadLinkException("ERROR: Direct link not found") from e
 
 
 def streamtape(url):
@@ -1415,6 +1427,18 @@ def linkBox(url: str):
     return details
 
 
+@lru_cache(1)
+def _gofile_salt(_slot):
+    try:
+        js = get("https://gofile.io/js/wt.obf.js", timeout=15).text
+        js = sub(r"\\x([0-9a-f]{2})", lambda m: chr(int(m[1], 16)), js)
+        if salt := search(r"'([0-9a-f]{14})'", js[js.index("generateWT") :]):
+            return salt[1]
+    except Exception:
+        pass
+    return "12af056dacea0b"
+
+
 def gofile(url):
     try:
         if "::" in url:
@@ -1423,9 +1447,25 @@ def gofile(url):
             url = url.split("::")[-2]
         else:
             _password = ""
-        _id = url.split("/")[-1]
+        _id = url.rstrip("/").split("/")[-1]
     except Exception as e:
         raise DirectDownloadLinkException(f"ERROR: {e.__class__.__name__}")
+
+    def __add_content_item(node, folderPath, details):
+        if not folderPath:
+            folderPath = details["title"]
+        item = {
+            "path": ospath.join(folderPath),
+            "filename": node["name"],
+            "url": node["link"],
+        }
+        if "size" in node:
+            size = node["size"]
+            if isinstance(size, str) and size.isdigit():
+                size = float(size)
+            details["total_size"] += size
+        details["contents"].append(item)
+        return folderPath
 
     def __get_token(session):
         headers = {
@@ -1436,7 +1476,7 @@ def gofile(url):
         }
         __url = "https://api.gofile.io/accounts"
         try:
-            __res = session.post(__url, headers=headers).json()
+            __res = session.post(__url, headers=headers, timeout=15).json()
             if __res["status"] != "ok":
                 raise DirectDownloadLinkException("ERROR: Failed to get token.")
             return __res["data"]["token"]
@@ -1444,18 +1484,23 @@ def gofile(url):
             raise e
 
     def __fetch_links(session, _id, folderPath=""):
-        _url = f"https://api.gofile.io/contents/{_id}?wt=4fd6sg89d7s6&cache=true"
+        _url = f"https://api.gofile.io/contents/{_id}?cache=true"
+        time_slot = int(time()) // 14400
+        raw = f"{user_agent}::en-US::{token}::{time_slot}::{_gofile_salt(time_slot)}"
+        wt = sha256(raw.encode()).hexdigest()
         headers = {
             "User-Agent": user_agent,
             "Accept-Encoding": "gzip, deflate, br",
             "Accept": "*/*",
             "Connection": "keep-alive",
-            "Authorization": "Bearer" + " " + token,
+            "Authorization": f"Bearer {token}",
+            "X-Website-Token": wt,
+            "X-BL": "en-US",
         }
         if _password:
             _url += f"&password={_password}"
         try:
-            _json = session.get(_url, headers=headers).json()
+            _json = session.get(_url, headers=headers, timeout=15).json()
         except Exception as e:
             raise DirectDownloadLinkException(f"ERROR: {e.__class__.__name__}")
         if _json["status"] in "error-passwordRequired":
@@ -1476,30 +1521,19 @@ def gofile(url):
         if not details["title"]:
             details["title"] = data["name"] if data["type"] == "folder" else _id
 
-        contents = data["children"]
-        for content in contents.values():
+        if "children" not in data:
+            __add_content_item(data, folderPath, details)
+            return
+
+        for content in data["children"].values():
             if content["type"] == "folder":
-                if not content["public"]:
+                if not content.get("public", True):
                     continue
-                if not folderPath:
-                    newFolderPath = ospath.join(details["title"], content["name"])
-                else:
-                    newFolderPath = ospath.join(folderPath, content["name"])
+                base = folderPath if folderPath else details["title"]
+                newFolderPath = ospath.join(base, content["name"])
                 __fetch_links(session, content["id"], newFolderPath)
             else:
-                if not folderPath:
-                    folderPath = details["title"]
-                item = {
-                    "path": ospath.join(folderPath),
-                    "filename": content["name"],
-                    "url": content["link"],
-                }
-                if "size" in content:
-                    size = content["size"]
-                    if isinstance(size, str) and size.isdigit():
-                        size = float(size)
-                    details["total_size"] += size
-                details["contents"].append(item)
+                folderPath = __add_content_item(content, folderPath, details)
 
     details = {"contents": [], "title": "", "total_size": 0}
     with Session() as session:
@@ -1514,7 +1548,11 @@ def gofile(url):
             raise DirectDownloadLinkException(e)
 
     if len(details["contents"]) == 1:
-        return (details["contents"][0]["url"], details["header"])
+        return {
+            "url": details["contents"][0]["url"],
+            "filename": details["contents"][0]["filename"],
+            "header": details["header"],
+        }
     return details
 
 
@@ -1608,10 +1646,11 @@ def mediafireFolder(url):
                 return None
             if html.xpath("//div[@class='passwordPrompt']"):
                 return None
-        if final_link := html.xpath('//a[@aria-label="Download file"]/@href'):
-            if final_link[0].startswith("//"):
-                return __scraper(f"https://{final_link[0][2:]}")
-            return final_link[0]
+        direct_url, _ = _extract_mediafire_from_html(html)
+        if direct_url:
+            if direct_url.startswith("//"):
+                return __scraper(f"https:{direct_url}")
+            return direct_url
         if repair_link := html.xpath("//a[@class='retry']/@href"):
             return __repair_download(repair_link[0])
 
@@ -2379,6 +2418,216 @@ def transferit(url):
         return details
 
 
+def sourceforge(url):
+    if not url.rstrip("/").endswith("/download"):
+        url = f"{url.rstrip('/')}/download"
+    with create_scraper() as session:
+        res = session.get(url, headers={"Referer": url.rsplit("/", 2)[0] + "/"}, timeout=20)
+        meta = [
+            x
+            for x in HTML(res.text).xpath("//meta[@http-equiv]/@content")
+            if "url=http" in x
+        ]
+        if not meta:
+            raise DirectDownloadLinkException("ERROR: File Not Found")
+        res = session.get(
+            meta[0].split("url=", 1)[1],
+            headers={"Referer": url},
+            allow_redirects=False,
+            timeout=20,
+        )
+    if not (durl := res.headers.get("location", "")):
+        raise DirectDownloadLinkException("ERROR: File Not Found")
+    return durl
+
+
+def _hubcloud_links(session, url):
+    try:
+        tree = HTML(session.get(url, timeout=20).text)
+        if gen := tree.xpath("//a[@id='download']/@href"):
+            tree = HTML(session.get(gen[0], timeout=20).text)
+        return [
+            h
+            for h in tree.xpath("//a[contains(@class, 'btn-lg')]/@href")
+            if h.startswith("http") and "vdplay" not in h
+        ]
+    except Exception:
+        return []
+
+
+def _first_alive(session, links):
+    fallback = ""
+    for durl in links:
+        try:
+            if "bzzhr.co" in durl or "bzzhr.to" in durl:
+                return buzzheavier(durl)
+            res = session.head(durl, timeout=15, allow_redirects=True)
+            if inner := parse_qs(urlparse(res.url).query).get("link"):
+                durl = inner[0]
+                res = session.head(durl, timeout=15, allow_redirects=True)
+            if res.status_code < 400 and "text/html" not in res.headers.get(
+                "content-type", ""
+            ):
+                return durl
+            fallback = fallback or durl
+        except Exception:
+            continue
+    return fallback
+
+
+def hubcloud(url):
+    with create_scraper() as session:
+        if durl := _first_alive(session, _hubcloud_links(session, url)):
+            return durl
+    raise DirectDownloadLinkException("ERROR: File Not Found or Expired")
+
+
+def hubdrive(url):
+    parsed = urlparse(url)
+    file_id = parsed.path.rstrip("/").rsplit("/", 1)[-1]
+    host = f"{parsed.scheme}://{parsed.netloc}"
+    links = []
+    with create_scraper() as session:
+        tree = HTML(session.get(url, timeout=20).text)
+        if "/packs/" in url:
+            details = {
+                "contents": [],
+                "title": (tree.xpath("//title/text()") or [""])[0]
+                .split("|")[-1]
+                .strip(),
+                "total_size": 0,
+            }
+            for row in tree.xpath("//div[contains(@class, 'pack-clean-file')]"):
+                name = row.xpath(".//div[contains(@class, 'pack-clean-title')]/text()")
+                size = row.xpath(".//div[contains(@class, 'pack-clean-size')]/text()")
+                item = row.xpath(".//a[contains(@class, 'pack-clean-link')]/@href")
+                if not name or not item:
+                    continue
+                details["contents"].append(
+                    {
+                        "path": "",
+                        "filename": name[0].strip(),
+                        "url": hubdrive(f"{host}{item[0]}"),
+                    }
+                )
+                details["total_size"] += speed_string_to_bytes(
+                    size[0].strip() if size else "0b"
+                )
+            if not details["contents"]:
+                raise DirectDownloadLinkException("ERROR: No files found in pack")
+            return details
+        try:
+            res = session.post(
+                f"{host}/ajax.php?ajax=direct-download",
+                data={"id": file_id},
+                headers={"X-Requested-With": "XMLHttpRequest", "Referer": url},
+                timeout=20,
+            )
+            if gd := res.json().get("data", {}).get("gd"):
+                links.append(gd)
+        except Exception:
+            pass
+        if mirror := tree.xpath("//a[contains(@href, 'hubcloud')]/@href"):
+            links += _hubcloud_links(session, mirror[0])
+        if durl := _first_alive(session, links):
+            return durl
+    raise DirectDownloadLinkException("ERROR: File Not Found or Expired")
+
+
+def gdflix(url):
+    with create_scraper() as session:
+        res = session.get(url, timeout=20)
+        tree = HTML(res.text)
+        if "/pack/" in url:
+            host = f"https://{urlparse(res.url).netloc}"
+            details = {
+                "contents": [],
+                "title": (tree.xpath("//title/text()") or [""])[0]
+                .split("|")[-1]
+                .strip(),
+                "total_size": 0,
+            }
+            for link in tree.xpath("//a[starts-with(@href, '/file/')]"):
+                name, _, size = " ".join(link.itertext()).strip().rpartition("[")
+                details["contents"].append(
+                    {
+                        "path": "",
+                        "filename": name.strip(),
+                        "url": gdflix(f"{host}{link.attrib['href']}"),
+                    }
+                )
+                details["total_size"] += speed_string_to_bytes(size.strip("] "))
+            if not details["contents"]:
+                raise DirectDownloadLinkException("ERROR: No files found in pack")
+            return details
+        if not (instant := tree.xpath("//a[contains(@href, 'instant')]/@href")):
+            raise DirectDownloadLinkException("ERROR: Instant DL link not found")
+        res = session.get(instant[0], allow_redirects=False, timeout=20)
+        if not (loc := res.headers.get("location", "").strip()):
+            raise DirectDownloadLinkException("ERROR: File Not Found or Expired")
+        if durl := parse_qs(urlparse(loc).query).get("url"):
+            return durl[0]
+        return loc
+
+
+def instagram(link: str) -> str:
+    api_url = Config.INSTADL_API or "https://instagramcdn.vercel.app"
+    full_url = f"{api_url}/api/video?postUrl={quote(link)}"
+    try:
+        response = get(full_url, timeout=20)
+        response.raise_for_status()
+        data = response.json()
+        if (
+            data.get("status") == "success"
+            and "data" in data
+            and "videoUrl" in data["data"]
+        ):
+            return data["data"]["videoUrl"]
+        raise DirectDownloadLinkException("ERROR: Failed to retrieve video URL.")
+    except DirectDownloadLinkException:
+        raise
+    except Exception as e:
+        raise DirectDownloadLinkException(f"ERROR: {e}") from e
+
+
+def debrid_link(url):
+    with create_scraper() as session:
+        resp = session.post(
+            f"https://debrid-link.com/api/v2/downloader/add?access_token={Config.DEBRID_LINK_API}",
+            data={"url": url},
+            timeout=20,
+        ).json()
+    if not resp.get("success"):
+        raise DirectDownloadLinkException(
+            f"ERROR: {resp.get('error')} & ERROR ID: {resp.get('error_id')}"
+        )
+    if isinstance(resp.get("value"), dict):
+        return {
+            "url": resp["value"]["downloadUrl"],
+            "filename": resp["value"].get("name", ""),
+        }
+    elif isinstance(resp.get("value"), list):
+        details = {
+            "contents": [],
+            "title": ospath.basename(url.rstrip("/")),
+            "total_size": 0,
+        }
+        for dl in resp["value"]:
+            if dl.get("expired", False):
+                continue
+            details["contents"].append(
+                {
+                    "path": ospath.join(details["title"]),
+                    "filename": dl["name"],
+                    "url": dl["downloadUrl"],
+                }
+            )
+            if "size" in dl:
+                details["total_size"] += dl["size"]
+        return details
+    raise DirectDownloadLinkException("ERROR: Unexpected Debrid-Link response")
+
+
 #  FUNCIÓN DESPACHADORA PRINCIPAL (COMPLETA)
 # ===============================================================
 def direct_link_generator(link):
@@ -2386,12 +2635,27 @@ def direct_link_generator(link):
     domain = urlparse(link).hostname
     if not domain:
         raise DirectDownloadLinkException("ERROR: Invalid URL")
-    elif "transfer.it" in domain:
+    elif Config.DEBRID_LINK_API:
+        try:
+            return debrid_link(link)
+        except Exception:
+            pass
+    if "transfer.it" in domain:
         return transferit(link)
     elif "yadi.sk" in link or "disk.yandex." in link:
         return yandex_disk(link)
-    elif "buzzheavier.com" in domain:
+    elif any(x in domain for x in ("buzzheavier.com", "bzzhr.co", "bzzhr.to")):
         return buzzheavier(link)
+    elif "gdflix" in domain:
+        return gdflix(link)
+    elif "hubdrive" in domain:
+        return hubdrive(link)
+    elif "hubcloud" in domain:
+        return hubcloud(link)
+    elif "sourceforge.net" in domain:
+        return sourceforge(link)
+    elif "instagram.com" in domain:
+        return instagram(link)
     elif "devuploads" in domain:
         return devuploads(link)
     elif "lulacloud.com" in domain:
@@ -2544,6 +2808,7 @@ def direct_link_generator(link):
             "lbx.to",
             "teltobx.net",
             "telbx.net",
+            "linkbox.cloud",
         ]
     ):
         return linkBox(link)
