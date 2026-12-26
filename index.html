@@ -201,7 +201,7 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 2px 6px;
+      padding: 4px 8px;
       line-height: 1.2;
     }
 
@@ -266,26 +266,25 @@
       flex: 1;
       display: flex;
       align-items: center;
+      gap: 10px;
+      padding: 0 8px 0 14px;
       background-color: var(--surface-container);
       border: 1px solid var(--border);
       border-radius: 12px;
       transition: border-color 180ms var(--ease-out-expo),
-                  background-color 180ms var(--ease-out-expo),
-                  box-shadow 180ms var(--ease-out-expo);
+                  background-color 180ms var(--ease-out-expo);
     }
 
     .input-shell:focus-within {
       border-color: var(--accent);
       background-color: #181a1f;
-      box-shadow: 0 0 0 3px var(--accent-light);
     }
 
     .input-leading-icon {
-      position: absolute;
-      left: 14px;
       color: var(--text-subtle);
       pointer-events: none;
       display: flex;
+      flex-shrink: 0;
       transition: color 180ms var(--ease-out-expo);
     }
     .input-shell:focus-within .input-leading-icon {
@@ -293,9 +292,10 @@
     }
 
     .link-input {
-      width: 100%;
+      flex: 1;
+      min-width: 0;
       height: 48px;
-      padding: 0 92px 0 42px;
+      padding: 8px 0;
       background: transparent;
       border: none;
       color: var(--text-main);
@@ -309,11 +309,10 @@
     }
 
     .input-inline-actions {
-      position: absolute;
-      right: 8px;
       display: flex;
       align-items: center;
       gap: 4px;
+      flex-shrink: 0;
     }
 
     .ghost-action {
@@ -369,7 +368,7 @@
     }
     .primary-btn:hover:not(:disabled) {
       background-color: #88a6f8;
-      box-shadow: 0 6px 20px -6px rgba(116, 150, 245, 0.55);
+      box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.65);
     }
     .primary-btn:active:not(:disabled) {
       transform: scale(0.975);
@@ -402,7 +401,7 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
       font-size: 0.75rem;
       font-weight: 500;
@@ -439,8 +438,8 @@
       color: var(--text-muted);
       background: var(--surface-container);
       border: 1px solid var(--border);
-      padding: 1px 6px;
-      border-radius: 5px;
+      padding: 4px 8px;
+      border-radius: 6px;
     }
 
     /* Results Region */
@@ -632,7 +631,7 @@
       color: var(--text-muted);
       background: var(--surface-container);
       border: 1px solid var(--border);
-      padding: 2px 8px;
+      padding: 4px 10px;
       border-radius: 999px;
       flex-shrink: 0;
     }
