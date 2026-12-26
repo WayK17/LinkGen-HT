@@ -1007,6 +1007,9 @@
     }
 
     .panel-card {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
       background-color: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
@@ -1064,10 +1067,14 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      min-width: 0;
+      width: 100%;
     }
 
     .history-item {
       border-radius: 13px;
+      min-width: 0;
+      width: 100%;
     }
 
     .history-surface {
@@ -1079,6 +1086,9 @@
       border-radius: 13px;
       background-color: var(--surface-container);
       border: 1px solid var(--border);
+      min-width: 0;
+      width: 100%;
+      overflow: hidden;
       transition: transform 200ms var(--ease-out-expo),
                   background-color 180ms var(--ease-out-expo),
                   border-color 180ms var(--ease-out-expo);
@@ -1116,12 +1126,16 @@
 
     .history-text {
       min-width: 0;
+      flex: 1;
       display: flex;
       flex-direction: column;
       gap: 2px;
+      overflow: hidden;
     }
 
     .history-name {
+      display: block;
+      width: 100%;
       font-size: 0.875rem;
       font-weight: 600;
       color: var(--text-main);
@@ -1406,10 +1420,10 @@
     /* Responsive Breakpoints — Mobile-first native feel */
     @media (max-width: 900px) {
       .workbench-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
       .pipeline-steps {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
     }
 
@@ -1686,7 +1700,7 @@
               inputmode="url"
               autocomplete="off"
               spellcheck="false"
-              placeholder="https://transfer.it/t/... o cualquier servidor compatible"
+              placeholder="Pega tu enlace aquí..."
               class="link-input"
             />
             <div class="input-inline-actions">
