@@ -54,23 +54,25 @@ def build_tiktok_response(data: dict) -> dict:
     play = data.get("play")
     music = data.get("music")
 
-    if hdplay and str(hdplay).startswith(("http://", "https://")):
+    # Put H.264 (`play`) first so it plays natively in Firefox/Chrome/Safari;
+    # keep HEVC (`hdplay`) as an explicit high-bitrate option for VLC/downloaders.
+    if play and str(play).startswith(("http://", "https://")):
         choices.append(
             {
-                "label": "HD MP4 (Sin marca)",
-                "url": hdplay,
-                "ext": "mp4",
-                "size": int(data.get("hd_size") or 0),
-                "direct": True,
-            }
-        )
-    if play and str(play).startswith(("http://", "https://")) and play != hdplay:
-        choices.append(
-            {
-                "label": "SD MP4 (Sin marca)",
+                "label": "MP4 H.264 (Sin marca)",
                 "url": play,
                 "ext": "mp4",
                 "size": int(data.get("size") or 0),
+                "direct": True,
+            }
+        )
+    if hdplay and str(hdplay).startswith(("http://", "https://")) and hdplay != play:
+        choices.append(
+            {
+                "label": "HD MP4 (HEVC)",
+                "url": hdplay,
+                "ext": "mp4",
+                "size": int(data.get("hd_size") or 0),
                 "direct": True,
             }
         )

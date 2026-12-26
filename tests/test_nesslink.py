@@ -118,10 +118,11 @@ class TestTikTokBuilder(unittest.TestCase):
             "music": "https://cdn.example.com/audio.mp3",
         }
         res = build_tiktok_response(payload)
-        self.assertEqual(res["url"], "https://cdn.example.com/hd.mp4")
+        self.assertEqual(res["url"], "https://cdn.example.com/sd.mp4")
         self.assertTrue(res["filename"].endswith(".mp4"))
         self.assertEqual(len(res["formats"]), 3)
-        self.assertEqual(res["formats"][0]["label"], "HD MP4 (Sin marca)")
+        self.assertEqual(res["formats"][0]["label"], "MP4 H.264 (Sin marca)")
+        self.assertEqual(res["formats"][1]["label"], "HD MP4 (HEVC)")
 
     def test_slideshow_builds_contents_folder(self):
         payload = {
