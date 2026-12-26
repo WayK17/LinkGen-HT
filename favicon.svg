@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ness-link-bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1c1e22"/>
+      <stop offset="100%" stop-color="#0d0e11"/>
+    </linearGradient>
+    <linearGradient id="ness-link-accent" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7496f5"/>
+      <stop offset="100%" stop-color="#4361ba"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#ness-link-bg)" stroke="#7496f5" stroke-opacity="0.28" stroke-width="1.5"/>
+  <!-- Upper-right geometric link arc -->
+  <path d="M35.5 22.5L40.5 17.5C43.8137 14.1863 49.1863 14.1863 52.5 17.5C55.8137 20.8137 55.8137 26.1863 52.5 29.5L43.5 38.5C40.1863 41.8137 34.8137 41.8137 31.5 38.5" stroke="url(#ness-link-accent)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 2) scale(0.92)"/>
+  <!-- Lower-left geometric link arc -->
+  <path d="M28.5 41.5L23.5 46.5C20.1863 49.8137 14.8137 49.8137 11.5 46.5C8.18629 43.1863 8.18629 37.8137 11.5 34.5L20.5 25.5C23.8137 22.1863 29.1863 22.1863 32.5 25.5" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(4 -2) scale(0.92)"/>
+  <!-- Center precision energy node -->
+  <circle cx="32" cy="32" r="3" fill="#f072ad"/>
+</svg>

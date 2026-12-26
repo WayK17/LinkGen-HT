@@ -1,54 +1,38 @@
 <div align="center">
-  <img src="https://envs.sh/ER1.jpg" alt="Logo de LinkGen Universal" width="120">
+  <img src="./favicon.svg" alt="Logo de NESS Link" width="96" height="96">
   <h1>
-    LinkGen Universal
+    NESS Link
   </h1>
   <p>
-    Una aplicación web moderna y potente que convierte cualquier enlace de servicios populares en enlaces de descarga directa de forma instantánea.
+    Extractor moderno y veloz de enlaces de descarga directa para servicios de alojamiento populares, parte del ecosistema NESS.
   </p>
 
   <p>
     <img src="https://img.shields.io/badge/Despliegue-Vercel-black?style=for-the-badge&logo=vercel" alt="Desplegado en Vercel">
-    <img src="https://img.shields.io/badge/Backend-Python-blue?style=for-the-badge&logo=python" alt="Backend en Python">
-    <img src="https://img.shields.io/badge/Frontend-TailwindCSS-38B2AC?style=for-the-badge&logo=tailwind-css" alt="Frontend con Tailwind CSS">
+    <img src="https://img.shields.io/badge/Backend-Python-7496f5?style=for-the-badge&logo=python&logoColor=white" alt="Backend en Python">
+    <img src="https://img.shields.io/badge/UI-NESS%20Design%20System-141518?style=for-the-badge" alt="NESS Design System">
     <img src="https://img.shields.io/badge/Licencia-MIT-green?style=for-the-badge" alt="Licencia MIT">
   </p>
 </div>
 
 ---
 
-<p align="center">
-  <img src="https://envs.sh/ERU.jpg" alt="Demostración de LinkGen Universal">
-</p>
+## Características Principales
 
-## ✨ Características Principales
+* **Soporte Multi-Servidor:** Compatible con Transfer.it, MediaFire, GoFile, PixelDrain, Buzzheavier, TeraBox, 1fichier, WeTransfer, SwissTransfer, GitHub, Yandex Disk, OneDrive, pCloud, KrakenFiles y más.
+* **Gestión de Carpetas:** Procesa carpetas completas de Transfer.it, MediaFire y GoFile con copia individual o masiva.
+* **Soporte de Contraseñas:** Maneja enlaces protegidos con el formato `enlace::contraseña`.
+* **Diseño NESS:** Interfaz OLED oscura consistente con NESS Cloud (`#000000` / `#141518` / `#7496f5` / `#f072ad`), accesible por teclado (`Ctrl+K`), con detección de servidor en vivo e historial local.
+* **Despliegue Serverless:** Listo para ejecutarse en Vercel sin dependencias pesadas.
 
-LinkGen Universal no es solo un generador de enlaces, es una herramienta completa diseñada para la eficiencia.
+## Cómo Usar
 
-* 🌐 **Soporte Universal:** Compatible con decenas de servicios de alojamiento, incluyendo MediaFire, GoFile, TeraBox, PixelDrain, y muchos más.
-* 📁 **Gestión Avanzada de Carpetas:** Procesa carpetas completas de MediaFire y GoFile, extrayendo el enlace de cada archivo individualmente.
-* 🔑 **Soporte de Contraseñas:** Maneja enlaces protegidos con contraseña de forma nativa. Simplemente usa el formato `enlace::contraseña`.
-* ✨ **Interfaz Intuitiva:** Un diseño limpio, moderno y 100% responsivo, enfocado en la facilidad de uso y la experiencia del usuario (UX).
-* ⚡ **Rápido y Eficiente:** Desplegado en la red global de Vercel para una respuesta inmediata.
+1. Abre **NESS Link** en tu navegador.
+2. Pega el enlace del archivo o carpeta (puedes usar `Ctrl+K` o el botón **Pegar**).
+3. Pulsa **Extraer enlace** para copiar o descargar directamente.
 
-## 🚀 Cómo Usar
+## Stack Técnico
 
-La simplicidad es la clave.
-
-1.  **Visita el sitio web:** Abre la aplicación en tu navegador.
-2.  **Pega tu enlace:** Coloca el enlace del archivo o carpeta que quieres procesar en el campo de entrada.
-3.  **Genera y Copia:** Haz clic en "Generar Enlace" y obtén tus enlaces de descarga directa al instante.
-
-## 🛠️ Tecnologías Utilizadas (Tech Stack)
-
-Este proyecto fue posible gracias a la combinación de tecnologías modernas:
-
-* **Backend:** Python, implementado como una función serverless en Vercel.
-* **Frontend:** HTML5, y estilizado con **Tailwind CSS** para un diseño rápido y responsivo.
-* **Scraping:** Librerías de Python como `cloudscraper` y `lxml` para la extracción de datos.
-* **Hosting:** Desplegado y alojado en **Vercel**.
-
-## 👨‍💻 Desarrollo
-
-* **Desarrollo y Diseño UX/UI:** WayK
-* **Base del Script de API:** El potente script de extracción fue encontrado y adaptado para este proyecto.
+* **Backend:** Python (Vercel Serverless Function en `api/generate.py`) + endpoint auxiliar Node.js (`api/mediafire.js`).
+* **Frontend:** HTML5 semántico, CSS con tokens NESS y JavaScript nativo sin dependencias externas de runtime.
+* **Scraping & APIs:** `requests`, `cloudscraper`, `lxml`, `urllib3`.
