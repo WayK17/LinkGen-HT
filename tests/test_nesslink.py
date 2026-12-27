@@ -19,7 +19,8 @@ import server
 from nesslink import DirectDownloadLinkException, direct_link_generator
 from nesslink.extractors.mediafire import extract_mediafire_from_html
 from nesslink.extractors.tiktok import build_tiktok_response
-from nesslink.extractors.ytdlp import build_format_choices
+from nesslink.extractors.ytdlp import build_format_choices, format_ytdlp_error
+from nesslink.security import clean_filename, host_matches, validate_public_url
 from nesslink.status import get_engine_status
 
 
@@ -105,6 +106,84 @@ class TestYtDlpFormatSelection(unittest.TestCase):
         self.assertTrue(choices[0]["direct"])
         self.assertEqual(choices[-1]["label"], "Audio M4A")
 
+    def test_dash_only_keeps_video_primary_over_audio(self):
+        entry = {
+            "formats": [
+                {
+                    "url": "https://cdn.example.com/v1080.mp4",
+                    "protocol": "https",
+                    "ext": "mp4",
+                    "height": 1080,
+                    "vcodec": "avc1.640028",
+                    "acodec": "none",
+                },
+                {
+                    "url": "https://cdn.example.com/a.m4a",
+                    "protocol": "https",
+                    "ext": "m4a",
+                    "vcodec": "none",
+                    "acodec": "mp4a.40.2",
+                    "abr": 128,
+                },
+            ]
+        }
+        choices = build_format_choices(entry)
+        self.assertEqual(choices[0]["kind"], "video_only")
+        self.assertEqual(choices[0]["url"], "https://cdn.example.com/v1080.mp4")
+        self.assertEqual(choices[-1]["kind"], "audio")
+
+    def test_unknown_vcodec_none_mp4_is_preserved(self):
+        entry = {
+            "formats": [
+                {
+                    "url": "https://video.twimg.com/clip.mp4",
+                    "protocol": "https",
+                    "ext": "mp4",
+                    "height": 720,
+                    "vcodec": None,
+                    "acodec": None,
+                }
+            ]
+        }
+        choices = build_format_choices(entry)
+        self.assertEqual(len(choices), 1)
+        self.assertEqual(choices[0]["url"], "https://video.twimg.com/clip.mp4")
+
+    def test_error_mapping_to_clean_spanish(self):
+        msg = format_ytdlp_error(
+            Exception("\x1b[0;31mERROR:\x1b[0m [youtube] id: Sign in to confirm you're not a bot")
+        )
+        self.assertNotIn("\x1b", msg)
+        self.assertIn("sesión", msg)
+        self.assertIn("DRM", format_ytdlp_error(Exception("This video is DRM protected")))
+
+
+class TestSecurity(unittest.TestCase):
+    def test_ssrf_blocks_private_and_metadata_urls(self):
+        blocked = [
+            "http://169.254.169.254/latest/meta-data/",
+            "http://127.0.0.1:8080/health",
+            "http://localhost/admin",
+            "http://10.0.0.1/secret",
+            "file:///etc/passwd",
+            "https://example.com:6379/test",
+        ]
+        for bad in blocked:
+            with self.assertRaises(DirectDownloadLinkException, msg=f"Should block {bad}"):
+                validate_public_url(bad)
+
+    def test_host_matches_rejects_lookalike_substrings(self):
+        self.assertTrue(host_matches("vm.tiktok.com", "tiktok.com"))
+        self.assertTrue(host_matches("tiktok.com", "tiktok.com"))
+        self.assertFalse(host_matches("tiktok.com.evil.tld", "tiktok.com"))
+
+    def test_clean_filename_sanitizes_and_caps_length(self):
+        out = clean_filename("Hello/World:\n*bad*? " + "a" * 120, "video", "mp4")
+        self.assertTrue(out.endswith(".mp4"))
+        self.assertNotIn("/", out)
+        self.assertNotIn("\n", out)
+        self.assertLessEqual(len(out), 94)
+
 
 class TestTikTokBuilder(unittest.TestCase):
     def test_video_builds_hd_sd_audio_choices(self):
@@ -184,6 +263,14 @@ class TestEngineStatusAndServer(unittest.TestCase):
                 f"http://127.0.0.1:{port}/icon-192.png", timeout=5
             ) as resp:
                 self.assertEqual(resp.read(8), b"\x89PNG\r\n\x1a\n")
+                self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+                self.assertEqual(resp.headers.get("X-Frame-Options"), "DENY")
+
+            for forbidden in ("/server.py", "/requirements.txt", "/nesslink/", "/.git/config"):
+                with self.assertRaises(urllib.error.HTTPError, msg=f"Should 404 {forbidden}") as ctx:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}{forbidden}", timeout=5)
+                self.assertEqual(ctx.exception.code, 404)
+                ctx.exception.close()
 
             with self.assertRaises(urllib.error.HTTPError) as ctx:
                 urllib.request.urlopen(

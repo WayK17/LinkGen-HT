@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 
 from .config import Config, is_share_link
 from .exceptions import DirectDownloadLinkException
+from .security import host_matches, validate_public_url
 from .extractors.alldebrid import alldebrid_resolve
 from .extractors.cloud_hosts import (
     buzzheavier,
@@ -102,29 +103,36 @@ def direct_link_generator(link: str):
             "ERROR: Para resolver enlaces magnet configura ALLDEBRID_API_KEY en el servidor."
         )
 
-    domain = urlparse(link).hostname
-    if not domain:
-        raise DirectDownloadLinkException("ERROR: Invalid URL")
+    domain = validate_public_url(link)
 
-    if Config.ALLDEBRID_API_KEY:
+    is_direct_media = host_matches(
+        domain,
+        "tiktok.com",
+        "youtube.com",
+        "youtu.be",
+        "x.com",
+        "twitter.com",
+    )
+
+    if Config.ALLDEBRID_API_KEY and not is_direct_media:
         try:
             return alldebrid_resolve(link)
         except Exception:
             pass
 
-    if Config.DEBRID_LINK_API:
+    if Config.DEBRID_LINK_API and not is_direct_media:
         try:
             return debrid_link(link)
         except Exception:
             pass
 
-    if "transfer.it" in domain:
+    if host_matches(domain, "transfer.it"):
         return transferit(link)
-    if "tiktok.com" in domain:
+    if host_matches(domain, "tiktok.com"):
         return tiktok(link)
     if "yadi.sk" in link or "disk.yandex." in link:
         return yandex_disk(link)
-    if any(x in domain for x in ("buzzheavier.com", "bzzhr.co", "bzzhr.to")):
+    if host_matches(domain, "buzzheavier.com", "bzzhr.co", "bzzhr.to"):
         return buzzheavier(link)
     if "gdflix" in domain:
         return gdflix(link)
@@ -132,14 +140,17 @@ def direct_link_generator(link: str):
         return hubdrive(link)
     if "hubcloud" in domain:
         return hubcloud(link)
-    if "sourceforge.net" in domain:
+    if host_matches(domain, "sourceforge.net"):
         return sourceforge(link)
-    if "instagram.com" in domain:
+    if host_matches(domain, "instagram.com"):
         try:
             return instagram(link)
         except DirectDownloadLinkException:
-            if yt_res := ytdlp_extract(link):
-                return yt_res
+            try:
+                if yt_res := ytdlp_extract(link):
+                    return yt_res
+            except DirectDownloadLinkException:
+                pass
             raise
     if "devuploads" in domain:
         return devuploads(link)

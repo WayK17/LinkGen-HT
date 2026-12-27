@@ -10,7 +10,7 @@ WORKDIR /app
 COPY requirements.txt requirements-server.txt ./
 RUN pip install --no-cache-dir -r requirements-server.txt
 
-COPY index.html favicon.svg server.py ./
+COPY index.html favicon.svg manifest.json sw.js icon-192.png icon-512.png server.py ./
 COPY api ./api
 COPY nesslink ./nesslink
 

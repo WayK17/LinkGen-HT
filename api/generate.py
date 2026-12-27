@@ -33,17 +33,20 @@ class handler(BaseHTTPRequestHandler):
             self.send_json_response({"error": str(e)}, 400)
 
         except Exception as e:
+            print(
+                f"[NESS Link] Unhandled error ({type(e).__name__}): {e}",
+                file=sys.stderr,
+                flush=True,
+            )
             self.send_json_response(
-                {
-                    "error": "Error Interno del Servidor",
-                    "details": f"Tipo: {type(e).__name__}, Mensaje: {str(e)}",
-                },
+                {"error": "Error interno del servidor al procesar el enlace."},
                 500,
             )
 
     def send_json_response(self, data, status_code):
         self.send_response(status_code)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")

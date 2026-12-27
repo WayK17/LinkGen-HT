@@ -71,6 +71,10 @@
       display: none !important;
     }
 
+    html {
+      scroll-padding-top: 84px;
+    }
+
     body {
       min-height: 100dvh;
       background-color: var(--background);
@@ -596,6 +600,11 @@
       border-color: rgba(74, 222, 128, 0.3);
       color: #86efac;
     }
+    .badge.danger {
+      background: var(--danger-light);
+      border-color: rgba(248, 113, 113, 0.34);
+      color: #fecaca;
+    }
 
     .pw-toggle-btn {
       display: inline-flex;
@@ -790,6 +799,9 @@
       margin-right: 4px;
     }
     .quality-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       min-height: 36px;
       padding: 8px 12px;
       border-radius: 8px;
@@ -878,8 +890,35 @@
       transition: border-color 180ms var(--ease-out-expo), background 180ms var(--ease-out-expo);
     }
     .batch-shell:focus-within {
-      border-color: rgba(116, 150, 245, 0.55);
+      border-color: var(--accent);
       background: #1f2228;
+    }
+    .format-hint {
+      font-size: 0.78125rem;
+      color: var(--text-muted);
+      background: var(--surface-container);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      line-height: 1.45;
+    }
+    .result-thumb {
+      width: 64px;
+      height: 46px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--surface-container);
+    }
+    .btn-action[aria-disabled="true"] {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .row-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-style: dashed;
     }
     .batch-textarea {
       width: 100%;
@@ -1736,7 +1775,8 @@
         justify-content: center;
         padding: 8px;
         font-size: 0.725rem;
-        white-space: nowrap;
+        white-space: normal;
+        text-align: center;
         gap: 5px;
       }
 
@@ -1876,6 +1916,7 @@
       }
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
         transition-duration: 120ms !important;
       }
     }
@@ -1956,13 +1997,13 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/>
             </svg>
-            <strong>15+</strong> servidores
+            <strong>20+</strong> servidores
           </div>
           <div class="mini-stat">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
             </svg>
-            <strong>Carpetas</strong> y contraseñas
+            <strong>Video</strong> y carpetas
           </div>
         </div>
       </div>
@@ -1970,17 +2011,17 @@
       <form id="resolver-form" class="resolver-panel" novalidate>
         <div class="resolver-mode-bar">
           <div class="mode-switch" role="tablist" aria-label="Modo de extracción">
-            <button type="button" id="mode-single-btn" class="mode-tab" role="tab" aria-selected="true" aria-controls="single-panel">
+            <button type="button" id="mode-single-btn" class="mode-tab" role="tab" aria-selected="true" aria-controls="single-panel" tabindex="0">
               Enlace único
             </button>
-            <button type="button" id="mode-batch-btn" class="mode-tab" role="tab" aria-selected="false" aria-controls="batch-panel">
+            <button type="button" id="mode-batch-btn" class="mode-tab" role="tab" aria-selected="false" aria-controls="batch-panel" tabindex="-1">
               Por lotes
             </button>
           </div>
           <span id="mode-hint" class="mode-hint">Compatible con Compartir en Android</span>
         </div>
 
-        <div id="single-panel">
+        <div id="single-panel" role="tabpanel" aria-labelledby="mode-single-btn">
         <div class="input-row">
           <div class="input-shell">
             <span class="input-leading-icon" aria-hidden="true">
@@ -2053,7 +2094,7 @@
         </div>
         </div>
 
-        <div id="batch-panel" class="batch-panel" hidden>
+        <div id="batch-panel" class="batch-panel" role="tabpanel" aria-labelledby="mode-batch-btn" hidden>
           <div class="batch-shell">
             <label for="batch-link-input" class="sr-only">Lista de enlaces, uno por línea</label>
             <textarea
@@ -2091,7 +2132,8 @@
         </div>
       </form>
 
-      <section id="results-container" class="results-region" aria-live="polite" aria-atomic="true"></section>
+      <p id="sr-status" class="sr-only" role="status" aria-live="polite"></p>
+      <section id="results-container" class="results-region"></section>
     </section>
 
     <section class="workbench-grid" aria-label="Actividad reciente y servidores compatibles">
@@ -2207,7 +2249,7 @@
       { name: 'TikTok', cat: 'media', sample: 'https://www.tiktok.com/@user/video/...', match: /tiktok\.com/i },
       { name: 'X / Twitter', cat: 'media', sample: 'https://x.com/user/status/...', match: /(x\.com|twitter\.com)/i },
       { name: 'Instagram', cat: 'media', sample: 'https://www.instagram.com/reel/...', match: /instagram\.com/i },
-      { name: 'KrakenFiles', cat: 'media', sample: 'https://krakenfiles.com/view/...', match: /krakenfiles\.com/i },
+      { name: 'KrakenFiles', cat: 'cloud', sample: 'https://krakenfiles.com/view/...', match: /krakenfiles\.com/i },
       { name: 'Streamtape', cat: 'media', sample: 'https://streamtape.com/v/...', match: /streamta(pe|\.pe)/i },
       { name: 'DoodStream', cat: 'media', sample: 'https://doodstream.com/d/...', match: /(dood|ds2play|d0o0d)/i },
     ];
@@ -2221,7 +2263,40 @@
       external: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
       alert: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>',
       lock: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+      video: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="14" x="3" y="5" rx="2"/><polygon points="10 9 15 12 10 15 10 9"/></svg>',
+      audio: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
     };
+
+    const srStatus = document.getElementById('sr-status');
+    function announceStatus(msg) {
+      if (srStatus) srStatus.textContent = msg;
+    }
+
+    function safeHref(raw) {
+      try {
+        const parsed = new URL(String(raw || ''));
+        return /^https?:$/.test(parsed.protocol) ? parsed.href : '#';
+      } catch {
+        return '#';
+      }
+    }
+
+    function extractFilenameFromUrl(raw) {
+      try {
+        const last = new URL(raw).pathname.split('/').filter(Boolean).pop();
+        return last ? decodeURIComponent(last).slice(0, 90) : 'archivo';
+      } catch {
+        return 'archivo';
+      }
+    }
+
+    function formatDuration(sec) {
+      const s = Number(sec);
+      if (!Number.isFinite(s) || s <= 0) return '';
+      const m = Math.floor(s / 60);
+      const r = Math.floor(s % 60);
+      return `${m}:${String(r).padStart(2, '0')}`;
+    }
 
     function detectHost(rawUrl) {
       const clean = (rawUrl || '').split('::')[0].trim();
@@ -2455,7 +2530,7 @@
 
           if (file.url) {
             const dlA = document.createElement('a');
-            dlA.href = file.url;
+            dlA.href = safeHref(file.url);
             dlA.target = '_blank';
             dlA.rel = 'noopener noreferrer';
             dlA.className = 'row-btn';
@@ -2505,10 +2580,23 @@
       well.className = 'file-well';
       well.innerHTML = ICONS.file;
 
+      const thumbUrl = data && typeof data === 'object' ? safeHref(data.thumbnail) : '#';
+      if (thumbUrl !== '#') {
+        const img = document.createElement('img');
+        img.src = thumbUrl;
+        img.alt = '';
+        img.className = 'result-thumb';
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        head.appendChild(img);
+      } else {
+        head.appendChild(well);
+      }
+
       const info = document.createElement('div');
       info.className = 'result-info';
 
-      const nameEl = document.createElement('div');
+      const nameEl = document.createElement('h2');
       nameEl.className = 'result-filename';
       nameEl.textContent = fileName;
 
@@ -2518,16 +2606,18 @@
       urlEl.title = link;
 
       info.append(nameEl, urlEl);
-      head.append(well, info);
+      head.append(info);
 
       if (host) {
+        const durTxt = data?.duration ? ` · ${formatDuration(data.duration)}` : '';
         const badge = document.createElement('span');
         badge.className = 'badge success';
-        badge.textContent = host.name;
+        badge.textContent = `${host.name}${durTxt}`;
         head.appendChild(badge);
       }
 
-      let activeUrl = link;
+      let activeUrl = safeHref(link);
+      let activeFilename = fileName;
 
       const actions = document.createElement('div');
       actions.className = 'result-actions';
@@ -2553,6 +2643,44 @@
 
       card.append(head);
 
+      const hintEl = document.createElement('div');
+      hintEl.className = 'format-hint';
+      hintEl.hidden = true;
+
+      const applyFormatState = (fmt) => {
+        if (!fmt) return;
+        activeUrl = safeHref(fmt.url);
+        if (fmt.ext) {
+          const baseName = fileName.replace(/\.[a-z0-9]{2,5}$/i, '');
+          activeFilename = `${baseName}.${fmt.ext}`;
+          nameEl.textContent = activeFilename;
+        }
+        urlEl.textContent = activeUrl;
+        urlEl.title = activeUrl;
+
+        const isHls = Boolean(fmt.hls) || /\.m3u8(\?|$)/i.test(activeUrl);
+        if (isHls) {
+          downloadA.removeAttribute('href');
+          downloadA.setAttribute('aria-disabled', 'true');
+        } else {
+          downloadA.href = activeUrl;
+          downloadA.removeAttribute('aria-disabled');
+        }
+
+        const hints = [];
+        if (isHls) hints.push('Stream HLS (.m3u8): copia el enlace y ábrelo en VLC, 1DM o yt-dlp.');
+        if (fmt.kind === 'video_only') hints.push('Solo pista de video (sin audio) — este sitio entrega video y audio por separado.');
+        if (fmt.codec === 'HEVC') hints.push('Codificado en HEVC (H.265): ideal para VLC o gestores; Firefox puede no reproducirlo en pestaña.');
+        if (data?.ip_bound) hints.push('Enlace temporal vinculado a la IP del servidor.');
+
+        if (hints.length) {
+          hintEl.textContent = hints.join(' ');
+          hintEl.hidden = false;
+        } else {
+          hintEl.hidden = true;
+        }
+      };
+
       if (data && Array.isArray(data.formats) && data.formats.length > 1) {
         const qBar = document.createElement('div');
         qBar.className = 'quality-bar';
@@ -2570,30 +2698,42 @@
           btn.type = 'button';
           btn.className = 'quality-btn';
           btn.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
+          const iconSvg = fmt.kind === 'audio' ? ICONS.audio : ICONS.video;
           const sizeTxt = fmt.size ? ` · ${formatBytes(fmt.size)}` : '';
-          btn.textContent = `${fmt.label}${sizeTxt}`;
+          btn.innerHTML = iconSvg;
+          const lbl = document.createElement('span');
+          lbl.textContent = `${fmt.label}${sizeTxt}`;
+          btn.appendChild(lbl);
           btn.addEventListener('click', () => {
-            activeUrl = fmt.url;
-            downloadA.href = activeUrl;
-            urlEl.textContent = activeUrl;
-            urlEl.title = activeUrl;
             qBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
             btn.setAttribute('aria-pressed', 'true');
-            showToast(`Calidad seleccionada: ${fmt.label}`);
+            applyFormatState(fmt);
+            saveToHistory({
+              filename: activeFilename,
+              url: activeUrl,
+              host: host?.name || 'Enlace directo',
+              originalUrl,
+            });
+            announceStatus(`Calidad seleccionada: ${fmt.label}`);
           });
           qBtns.push(btn);
           qBar.appendChild(btn);
         });
         card.appendChild(qBar);
+        applyFormatState(data.formats[0]);
+      } else if (data?.ip_bound) {
+        hintEl.textContent = 'Enlace temporal vinculado a la IP del servidor.';
+        hintEl.hidden = false;
       }
 
-      card.append(actions);
+      card.append(hintEl, actions);
       if (isGofile) card.appendChild(createGofileNotice());
       resultsContainer.appendChild(card);
+      announceStatus(`Enlace listo: ${activeFilename}`);
 
       saveToHistory({
-        filename: fileName,
-        url: link,
+        filename: activeFilename,
+        url: activeUrl,
         host: host?.name || 'Enlace directo',
         originalUrl,
       });
@@ -2668,7 +2808,7 @@
         actions.className = 'row-actions';
 
         const dlA = document.createElement('a');
-        dlA.href = item.url;
+        dlA.href = safeHref(item.url);
         dlA.target = '_blank';
         dlA.rel = 'noopener noreferrer';
         dlA.className = 'row-btn';
@@ -2847,11 +2987,13 @@
       batchClearBtn.hidden = batchInput.value.trim().length === 0;
     }
 
-    function setMode(mode) {
+    function setMode(mode, focusInput = true) {
       activeMode = mode;
       const isBatch = mode === 'batch';
       modeSingleBtn.setAttribute('aria-selected', String(!isBatch));
       modeBatchBtn.setAttribute('aria-selected', String(isBatch));
+      modeSingleBtn.tabIndex = isBatch ? -1 : 0;
+      modeBatchBtn.tabIndex = isBatch ? 0 : -1;
       singlePanel.hidden = isBatch;
       batchPanel.hidden = !isBatch;
       modeHint.textContent = isBatch
@@ -2859,14 +3001,24 @@
         : 'Compatible con Compartir en Android';
       if (isBatch) {
         updateBatchCount();
-        batchInput.focus();
-      } else {
+        if (focusInput) batchInput.focus();
+      } else if (focusInput) {
         linkInput.focus();
       }
     }
 
     modeSingleBtn.addEventListener('click', () => setMode('single'));
     modeBatchBtn.addEventListener('click', () => setMode('batch'));
+    [modeSingleBtn, modeBatchBtn].forEach((tab, idx, tabs) => {
+      tab.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End') {
+          e.preventDefault();
+          const nextIdx = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (idx + 1) % tabs.length;
+          setMode(nextIdx === 0 ? 'single' : 'batch', false);
+          tabs[nextIdx].focus();
+        }
+      });
+    });
     batchInput.addEventListener('input', updateBatchCount);
 
     batchPasteBtn.addEventListener('click', async () => {
@@ -2927,7 +3079,8 @@
       head.className = 'batch-head';
       const summary = document.createElement('div');
       summary.className = 'batch-summary';
-      const titleEl = document.createElement('div');
+      const titleEl = document.createElement('h2');
+      titleEl.id = 'batch-progress-title';
       titleEl.className = 'batch-title';
       titleEl.textContent = `Procesando 0 / ${urls.length} enlaces...`;
       const subEl = document.createElement('div');
@@ -2955,6 +3108,11 @@
 
       const progressTrack = document.createElement('div');
       progressTrack.className = 'batch-progress-track';
+      progressTrack.setAttribute('role', 'progressbar');
+      progressTrack.setAttribute('aria-valuemin', '0');
+      progressTrack.setAttribute('aria-valuemax', String(urls.length));
+      progressTrack.setAttribute('aria-valuenow', '0');
+      progressTrack.setAttribute('aria-labelledby', 'batch-progress-title');
       const progressFill = document.createElement('div');
       progressFill.className = 'batch-progress-fill';
       progressTrack.appendChild(progressFill);
@@ -2973,6 +3131,7 @@
       const updateSummary = () => {
         const pct = Math.round((completed / urls.length) * 100);
         progressFill.style.width = `${pct}%`;
+        progressTrack.setAttribute('aria-valuenow', String(completed));
         titleEl.textContent =
           completed < urls.length
             ? `Procesando ${completed} / ${urls.length} enlaces...`
@@ -2981,11 +3140,14 @@
         copyAllBtn.textContent = `Copiar todos (${resolvedDirectUrls.length})`;
         copyAllBtn.disabled = resolvedDirectUrls.length === 0;
         exportTxtBtn.disabled = resolvedDirectUrls.length === 0;
+        if (completed === urls.length) {
+          announceStatus(`Lote completado: ${okCount} de ${urls.length} enlaces listos.`);
+        }
       };
 
       copyAllBtn.addEventListener('click', () => {
         if (resolvedDirectUrls.length) {
-          copyToClipboard(resolvedDirectUrls.join('\n'), `${resolvedDirectUrls.length} enlaces copiados al portapapeles`);
+          copyText(resolvedDirectUrls.join('\n'), copyAllBtn);
         }
       });
 
@@ -3007,7 +3169,7 @@
         nameEl.textContent = u;
         const metaEl = document.createElement('div');
         metaEl.className = 'batch-item-meta';
-        metaEl.textContent = detectHost(u) || 'Enlace';
+        metaEl.textContent = detectHost(u)?.name || 'Enlace';
         info.append(nameEl, metaEl);
 
         const right = document.createElement('div');
@@ -3039,51 +3201,61 @@
               throw new Error(data.error || 'Error al extraer');
             }
 
+            const hostName = detectHost(item.url)?.name || 'Enlace';
             if (data.contents && Array.isArray(data.contents) && data.contents.length) {
-              const folderUrls = data.contents.map((c) => c.url).filter(Boolean);
+              const folderUrls = data.contents.map((c) => safeHref(c.url)).filter((u) => u !== '#');
               resolvedDirectUrls.push(...folderUrls);
-              item.nameEl.textContent = data.title || `Carpeta (${folderUrls.length} archivos)`;
-              item.metaEl.textContent = `${folderUrls.length} archivos extraídos`;
+              const folderTitle = data.title || `Carpeta (${folderUrls.length} archivos)`;
+              item.nameEl.textContent = folderTitle;
+              item.metaEl.textContent = `${hostName} · ${folderUrls.length} archivos`;
               item.right.innerHTML = '';
               const okBadge = document.createElement('span');
               okBadge.className = 'badge success';
-              okBadge.textContent = `${folderUrls.length} archivos`;
+              okBadge.textContent = `Listo · ${folderUrls.length}`;
               const copyBtn = document.createElement('button');
               copyBtn.type = 'button';
               copyBtn.className = 'row-btn';
+              copyBtn.setAttribute('aria-label', `Copiar enlaces de ${folderTitle}`);
               copyBtn.textContent = 'Copiar';
-              copyBtn.addEventListener('click', () =>
-                copyToClipboard(folderUrls.join('\n'), `${folderUrls.length} enlaces copiados`)
-              );
+              copyBtn.addEventListener('click', () => copyText(folderUrls.join('\n'), copyBtn));
               item.right.append(okBadge, copyBtn);
             } else if (data.url) {
-              const fname = data.filename || extractFilenameFromUrl(data.url);
-              resolvedDirectUrls.push(data.url);
-              saveToHistory(fname, data.url, detectHost(item.url) || 'Enlace');
+              const directUrl = safeHref(data.url);
+              const fname = data.filename || extractFilenameFromUrl(directUrl);
+              resolvedDirectUrls.push(directUrl);
+              saveToHistory({
+                filename: fname,
+                url: directUrl,
+                host: hostName,
+                originalUrl: item.url,
+              });
               item.nameEl.textContent = fname;
-              item.metaEl.textContent = detectHost(item.url) || 'Listo';
+              item.metaEl.textContent = hostName;
               item.right.innerHTML = '';
+              const okBadge = document.createElement('span');
+              okBadge.className = 'badge success';
+              okBadge.textContent = 'Listo';
               const openA = document.createElement('a');
-              openA.href = data.url;
+              openA.href = directUrl;
               openA.target = '_blank';
               openA.rel = 'noopener noreferrer';
               openA.className = 'row-btn';
+              openA.setAttribute('aria-label', `Abrir ${fname}`);
               openA.textContent = 'Abrir';
               const copyBtn = document.createElement('button');
               copyBtn.type = 'button';
               copyBtn.className = 'row-btn';
+              copyBtn.setAttribute('aria-label', `Copiar enlace de ${fname}`);
               copyBtn.textContent = 'Copiar';
-              copyBtn.addEventListener('click', () =>
-                copyToClipboard(data.url, 'Enlace copiado')
-              );
-              item.right.append(openA, copyBtn);
+              copyBtn.addEventListener('click', () => copyText(directUrl, copyBtn));
+              item.right.append(okBadge, openA, copyBtn);
             } else {
               throw new Error('No se encontró enlace directo');
             }
             okCount++;
           } catch (err) {
             errCount++;
-            item.statusBadge.className = 'badge rose';
+            item.statusBadge.className = 'badge danger';
             item.statusBadge.textContent = 'Error';
             item.metaEl.classList.add('is-error');
             item.metaEl.textContent = err.message || 'Fallo al extraer';
@@ -3160,11 +3332,11 @@
         showToast('Enlace recibido desde Compartir');
         form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
       } else if (unique.length > 1) {
+        const capped = unique.slice(0, 10);
         setMode('batch');
-        batchInput.value = unique.join('\n');
+        batchInput.value = capped.join('\n');
         updateBatchCount();
-        showToast(`${unique.length} enlaces recibidos desde Compartir`);
-        runBatchExtraction();
+        showToast(`${capped.length} enlaces cargados desde Compartir — pulsa Extraer lote`);
       }
     }
 

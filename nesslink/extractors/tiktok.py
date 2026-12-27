@@ -1,17 +1,10 @@
 """TikTok direct video/slideshow/audio extractor (no-watermark, cookie-free)."""
 
-from re import sub as re_sub
-
 from requests import Session
 
 from ..exceptions import DirectDownloadLinkException
+from ..security import clean_filename
 from .ytdlp import ytdlp_extract
-
-
-def _clean_filename(title: str, fallback: str, ext: str) -> str:
-    base = re_sub(r'[\\/:*?"<>|\r\n]+', " ", (title or "").strip())
-    base = re_sub(r"\s+", " ", base).strip()[:90] or fallback
-    return base if base.lower().endswith(f".{ext}") else f"{base}.{ext}"
 
 
 def build_tiktok_response(data: dict) -> dict:
@@ -36,7 +29,7 @@ def build_tiktok_response(data: dict) -> dict:
         if music_url and str(music_url).startswith(("http://", "https://")):
             contents.append(
                 {
-                    "filename": _clean_filename(title, f"tiktok_{vid_id}_audio", "mp3"),
+                    "filename": clean_filename(title, f"tiktok_{vid_id}_audio", "mp3"),
                     "path": "",
                     "url": music_url,
                 }
@@ -64,6 +57,9 @@ def build_tiktok_response(data: dict) -> dict:
                 "ext": "mp4",
                 "size": int(data.get("size") or 0),
                 "direct": True,
+                "hls": False,
+                "kind": "video",
+                "codec": "H.264",
             }
         )
     if hdplay and str(hdplay).startswith(("http://", "https://")) and hdplay != play:
@@ -74,6 +70,9 @@ def build_tiktok_response(data: dict) -> dict:
                 "ext": "mp4",
                 "size": int(data.get("hd_size") or 0),
                 "direct": True,
+                "hls": False,
+                "kind": "video",
+                "codec": "HEVC",
             }
         )
     if music and str(music).startswith(("http://", "https://")):
@@ -84,6 +83,9 @@ def build_tiktok_response(data: dict) -> dict:
                 "ext": "mp3",
                 "size": 0,
                 "direct": True,
+                "hls": False,
+                "kind": "audio",
+                "codec": "",
             }
         )
 
@@ -93,10 +95,17 @@ def build_tiktok_response(data: dict) -> dict:
     best = choices[0]
     res = {
         "url": best["url"],
-        "filename": _clean_filename(title, f"tiktok_{vid_id}", best["ext"]),
+        "filename": clean_filename(title, f"tiktok_{vid_id}", best["ext"]),
     }
     if len(choices) > 1:
         res["formats"] = choices
+    if data.get("cover"):
+        res["thumbnail"] = data["cover"]
+    if data.get("duration"):
+        try:
+            res["duration"] = int(data["duration"])
+        except (ValueError, TypeError):
+            pass
     return res
 
 
@@ -115,7 +124,7 @@ def tiktok(url: str):
                     ),
                     "Accept": "application/json",
                 },
-                timeout=15,
+                timeout=12,
             )
             payload = resp.json()
         if payload.get("code") == 0 and isinstance(payload.get("data"), dict):
@@ -124,9 +133,12 @@ def tiktok(url: str):
     except Exception as e:
         api_err = str(e)
 
-    # Fallback to yt-dlp if available
-    if yt_res := ytdlp_extract(url):
-        return yt_res
+    # Fallback to yt-dlp if available (preserve api_err if yt-dlp also fails)
+    try:
+        if yt_res := ytdlp_extract(url):
+            return yt_res
+    except DirectDownloadLinkException:
+        pass
 
     raise DirectDownloadLinkException(
         f"ERROR: No se pudo extraer el enlace de TikTok ({api_err})"
