@@ -17,8 +17,10 @@ if ROOT_DIR not in sys.path:
 
 import server
 from nesslink import DirectDownloadLinkException, direct_link_generator
+from nesslink.extractors.facebook import extract_facebook_from_html
 from nesslink.extractors.mediafire import extract_mediafire_from_html
 from nesslink.extractors.tiktok import build_tiktok_response
+from nesslink.extractors.twitter import build_fxtwitter_response, build_vxtwitter_response
 from nesslink.extractors.ytdlp import build_format_choices, format_ytdlp_error
 from nesslink.security import clean_filename, host_matches, validate_public_url
 from nesslink.status import get_engine_status
@@ -216,6 +218,88 @@ class TestTikTokBuilder(unittest.TestCase):
         res = build_tiktok_response(payload)
         self.assertIn("contents", res)
         self.assertEqual(len(res["contents"]), 3)
+
+
+class TestTwitterAndFacebook(unittest.TestCase):
+    def test_fxtwitter_single_video_variants(self):
+        tweet = {
+            "id": "1845442658397049011",
+            "author": {"screen_name": "SpaceX"},
+            "text": "Booster catch!",
+            "media": {
+                "videos": [
+                    {
+                        "url": "https://video.twimg.com/vid/1920x1080/high.mp4",
+                        "thumbnail_url": "https://pbs.twimg.com/thumb.jpg",
+                        "duration": 42.5,
+                        "variants": [
+                            {"content_type": "video/mp4", "bitrate": 2176000, "url": "https://video.twimg.com/vid/1920x1080/high.mp4"},
+                            {"content_type": "video/mp4", "bitrate": 832000, "url": "https://video.twimg.com/vid/1280x720/mid.mp4"},
+                            {"content_type": "application/x-mpegURL", "url": "https://video.twimg.com/master.m3u8"},
+                        ],
+                    }
+                ]
+            },
+        }
+        res = build_fxtwitter_response(tweet)
+        self.assertEqual(res["url"], "https://video.twimg.com/vid/1920x1080/high.mp4")
+        self.assertEqual(len(res["formats"]), 2)
+        self.assertEqual(res["formats"][0]["label"], "1080p MP4")
+        self.assertEqual(res["duration"], 42)
+        self.assertEqual(res["thumbnail"], "https://pbs.twimg.com/thumb.jpg")
+
+    def test_fxtwitter_single_photo_uses_orig(self):
+        tweet = {
+            "id": "999",
+            "author": {"screen_name": "user"},
+            "text": "Photo post",
+            "media": {"photos": [{"url": "https://pbs.twimg.com/media/ABC123.jpg"}]},
+        }
+        res = build_fxtwitter_response(tweet)
+        self.assertIn("name=orig", res["url"])
+        self.assertTrue(res["filename"].endswith(".jpg"))
+
+    def test_fxtwitter_multi_media_returns_folder(self):
+        tweet = {
+            "id": "777",
+            "author": {"screen_name": "artist"},
+            "text": "Gallery",
+            "possibly_sensitive": True,
+            "media": {
+                "photos": [
+                    {"url": "https://pbs.twimg.com/media/A.jpg"},
+                    {"url": "https://pbs.twimg.com/media/B.png"},
+                ],
+                "videos": [{"url": "https://video.twimg.com/vid/720x1280/c.mp4"}],
+            },
+        }
+        res = build_fxtwitter_response(tweet)
+        self.assertIn("contents", res)
+        self.assertEqual(len(res["contents"]), 3)
+
+    def test_vxtwitter_fallback_single_image(self):
+        payload = {
+            "tweetID": "555",
+            "user_screen_name": "demo",
+            "text": "Pic",
+            "media_extended": [{"type": "image", "url": "https://pbs.twimg.com/media/Z.jpg"}],
+        }
+        res = build_vxtwitter_response(payload)
+        self.assertIn("name=orig", res["url"])
+
+    def test_facebook_html_extracts_hd_and_sd(self):
+        html = (
+            '<html><head><meta property="og:title" content="Demo Reel"/>'
+            '<meta property="og:image" content="https://scontent.xx.fbcdn.net/thumb.jpg"/></head>'
+            '<body>"browser_native_hd_url":"https:\\/\\/video.xx.fbcdn.net\\/hd.mp4?a=1",'
+            '"browser_native_sd_url":"https:\\/\\/video.xx.fbcdn.net\\/sd.mp4?a=1"</body></html>'
+        )
+        res = extract_facebook_from_html(html)
+        self.assertEqual(res["url"], "https://video.xx.fbcdn.net/hd.mp4?a=1")
+        self.assertEqual(len(res["formats"]), 2)
+        self.assertEqual(res["formats"][0]["label"], "HD MP4")
+        self.assertEqual(res["formats"][1]["label"], "SD MP4")
+        self.assertEqual(res["filename"], "Demo Reel.mp4")
 
 
 class TestEngineStatusAndServer(unittest.TestCase):

@@ -54,10 +54,12 @@ from .extractors.legacy_hosts import (
     wetransfer,
     yandex_disk,
 )
+from .extractors.facebook import facebook
 from .extractors.mediafire import mediafire
 from .extractors.terabox import terabox
 from .extractors.tiktok import tiktok
 from .extractors.transferit import transferit
+from .extractors.twitter import twitter
 from .extractors.ytdlp import ytdlp_extract
 
 DOOD_DOMAINS = (
@@ -112,6 +114,12 @@ def direct_link_generator(link: str):
         "youtu.be",
         "x.com",
         "twitter.com",
+        "fxtwitter.com",
+        "vxtwitter.com",
+        "fixupx.com",
+        "facebook.com",
+        "fb.watch",
+        "fb.com",
     )
 
     if Config.ALLDEBRID_API_KEY and not is_direct_media:
@@ -130,6 +138,10 @@ def direct_link_generator(link: str):
         return transferit(link)
     if host_matches(domain, "tiktok.com"):
         return tiktok(link)
+    if host_matches(domain, "x.com", "twitter.com", "fxtwitter.com", "vxtwitter.com", "fixupx.com"):
+        return twitter(link)
+    if host_matches(domain, "facebook.com", "fb.watch", "fb.com"):
+        return facebook(link)
     if "yadi.sk" in link or "disk.yandex." in link:
         return yandex_disk(link)
     if host_matches(domain, "buzzheavier.com", "bzzhr.co", "bzzhr.to"):

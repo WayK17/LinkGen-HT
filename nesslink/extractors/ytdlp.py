@@ -19,6 +19,8 @@ _COOKIE_ALLOWED_DOMAINS = (
     "reddit.com",
     "x.com",
     "twitter.com",
+    "facebook.com",
+    "fb.watch",
 )
 
 
