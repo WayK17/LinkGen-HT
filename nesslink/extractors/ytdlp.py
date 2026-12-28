@@ -21,6 +21,8 @@ _COOKIE_ALLOWED_DOMAINS = (
     "twitter.com",
     "facebook.com",
     "fb.watch",
+    "threads.net",
+    "threads.com",
 )
 
 

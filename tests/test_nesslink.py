@@ -18,7 +18,12 @@ if ROOT_DIR not in sys.path:
 import server
 from nesslink import DirectDownloadLinkException, direct_link_generator
 from nesslink.extractors.facebook import extract_facebook_from_html
+from nesslink.extractors.instagram import (
+    build_instagram_graphql_response,
+    extract_instagram_from_embed_html,
+)
 from nesslink.extractors.mediafire import extract_mediafire_from_html
+from nesslink.extractors.threads import extract_threads_from_html
 from nesslink.extractors.tiktok import build_tiktok_response
 from nesslink.extractors.twitter import build_fxtwitter_response, build_vxtwitter_response
 from nesslink.extractors.ytdlp import build_format_choices, format_ytdlp_error
@@ -300,6 +305,82 @@ class TestTwitterAndFacebook(unittest.TestCase):
         self.assertEqual(res["formats"][0]["label"], "HD MP4")
         self.assertEqual(res["formats"][1]["label"], "SD MP4")
         self.assertEqual(res["filename"], "Demo Reel.mp4")
+
+
+class TestThreadsAndInstagram(unittest.TestCase):
+    def test_threads_extracts_video_variants_from_sjs(self):
+        payload = {
+            "require": [
+                {
+                    "code": "POST123",
+                    "caption": {"text": "Demo thread clip"},
+                    "video_versions": [
+                        {"width": 720, "height": 1280, "url": "https://video.cdninstagram.com/hd.mp4"},
+                        {"width": 360, "height": 640, "url": "https://video.cdninstagram.com/sd.mp4"},
+                    ],
+                    "image_versions2": {
+                        "candidates": [
+                            {"width": 720, "height": 1280, "url": "https://scontent.cdninstagram.com/thumb.jpg"}
+                        ]
+                    },
+                }
+            ]
+        }
+        html = f'<html><body><script type="application/json" data-sjs>{json.dumps(payload)}</script></body></html>'
+        res = extract_threads_from_html(html, "POST123")
+        self.assertEqual(res["url"], "https://video.cdninstagram.com/hd.mp4")
+        self.assertEqual(len(res["formats"]), 2)
+        self.assertEqual(res["thumbnail"], "https://scontent.cdninstagram.com/thumb.jpg")
+        self.assertTrue(res["filename"].endswith(".mp4"))
+
+    def test_threads_extracts_carousel_folder(self):
+        payload = {
+            "post": {
+                "code": "CAR99",
+                "caption": {"text": "Set of 2"},
+                "carousel_media": [
+                    {"video_versions": [{"width": 720, "height": 1280, "url": "https://video.fbcdn.net/v1.mp4"}]},
+                    {"image_versions2": {"candidates": [{"width": 1080, "height": 1080, "url": "https://scontent.fbcdn.net/p2.jpg"}]}},
+                ],
+            }
+        }
+        html = f'<html><body><script type="application/json" data-sjs>{json.dumps(payload)}</script></body></html>'
+        res = extract_threads_from_html(html, "CAR99")
+        self.assertIn("contents", res)
+        self.assertEqual(len(res["contents"]), 2)
+
+    def test_instagram_graphql_reel_and_carousel(self):
+        reel = {
+            "owner": {"username": "creator"},
+            "edge_media_to_caption": {"edges": [{"node": {"text": "Cool reel"}}]},
+            "is_video": True,
+            "video_url": "https://scontent.cdninstagram.com/reel.mp4",
+            "display_url": "https://scontent.cdninstagram.com/cover.jpg",
+            "video_duration": 18.4,
+        }
+        res = build_instagram_graphql_response(reel, "ABC123")
+        self.assertEqual(res["url"], "https://scontent.cdninstagram.com/reel.mp4")
+        self.assertEqual(res["duration"], 18)
+        self.assertEqual(res["thumbnail"], "https://scontent.cdninstagram.com/cover.jpg")
+
+        carousel = {
+            "owner": {"username": "creator"},
+            "edge_sidecar_to_children": {
+                "edges": [
+                    {"node": {"is_video": False, "display_url": "https://scontent.cdninstagram.com/1.jpg"}},
+                    {"node": {"is_video": True, "video_url": "https://scontent.cdninstagram.com/2.mp4"}},
+                ]
+            },
+        }
+        cres = build_instagram_graphql_response(carousel, "CAR123")
+        self.assertIn("contents", cres)
+        self.assertEqual(len(cres["contents"]), 2)
+
+    def test_instagram_embed_fallback(self):
+        html = r'<div>\"video_url\":\"https:\/\/scontent.cdninstagram.com\/v.mp4\",\"display_url\":\"https:\/\/scontent.cdninstagram.com\/i.jpg\"</div>'
+        res = extract_instagram_from_embed_html(html, "EMB1")
+        self.assertEqual(res["url"], "https://scontent.cdninstagram.com/v.mp4")
+        self.assertEqual(res["thumbnail"], "https://scontent.cdninstagram.com/i.jpg")
 
 
 class TestEngineStatusAndServer(unittest.TestCase):

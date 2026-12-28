@@ -11,12 +11,13 @@ from .extractors.cloud_hosts import (
     gdflix,
     hubcloud,
     hubdrive,
-    instagram,
     pixeldrain,
     sourceforge,
 )
 from .extractors.debrid_link import debrid_link
+from .extractors.facebook import facebook
 from .extractors.gofile import gofile
+from .extractors.instagram import instagram
 from .extractors.legacy_hosts import (
     akmfiles,
     berkasdrive,
@@ -54,9 +55,9 @@ from .extractors.legacy_hosts import (
     wetransfer,
     yandex_disk,
 )
-from .extractors.facebook import facebook
 from .extractors.mediafire import mediafire
 from .extractors.terabox import terabox
+from .extractors.threads import threads
 from .extractors.tiktok import tiktok
 from .extractors.transferit import transferit
 from .extractors.twitter import twitter
@@ -120,6 +121,9 @@ def direct_link_generator(link: str):
         "facebook.com",
         "fb.watch",
         "fb.com",
+        "instagram.com",
+        "threads.net",
+        "threads.com",
     )
 
     if Config.ALLDEBRID_API_KEY and not is_direct_media:
@@ -142,6 +146,10 @@ def direct_link_generator(link: str):
         return twitter(link)
     if host_matches(domain, "facebook.com", "fb.watch", "fb.com"):
         return facebook(link)
+    if host_matches(domain, "threads.net", "threads.com"):
+        return threads(link)
+    if host_matches(domain, "instagram.com"):
+        return instagram(link)
     if "yadi.sk" in link or "disk.yandex." in link:
         return yandex_disk(link)
     if host_matches(domain, "buzzheavier.com", "bzzhr.co", "bzzhr.to"):
@@ -154,16 +162,6 @@ def direct_link_generator(link: str):
         return hubcloud(link)
     if host_matches(domain, "sourceforge.net"):
         return sourceforge(link)
-    if host_matches(domain, "instagram.com"):
-        try:
-            return instagram(link)
-        except DirectDownloadLinkException:
-            try:
-                if yt_res := ytdlp_extract(link):
-                    return yt_res
-            except DirectDownloadLinkException:
-                pass
-            raise
     if "devuploads" in domain:
         return devuploads(link)
     if "lulacloud.com" in domain:

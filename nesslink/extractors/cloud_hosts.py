@@ -256,23 +256,3 @@ def gdflix(url: str):
         if durl := parse_qs(urlparse(loc).query).get("url"):
             return durl[0]
         return loc
-
-
-def instagram(link: str) -> str:
-    api_url = Config.INSTADL_API or "https://instagramcdn.vercel.app"
-    full_url = f"{api_url}/api/video?postUrl={quote(link)}"
-    try:
-        response = get(full_url, timeout=20)
-        response.raise_for_status()
-        data = response.json()
-        if (
-            data.get("status") == "success"
-            and "data" in data
-            and "videoUrl" in data["data"]
-        ):
-            return data["data"]["videoUrl"]
-        raise DirectDownloadLinkException("ERROR: Failed to retrieve video URL.")
-    except DirectDownloadLinkException:
-        raise
-    except Exception as e:
-        raise DirectDownloadLinkException(f"ERROR: {e}") from e
