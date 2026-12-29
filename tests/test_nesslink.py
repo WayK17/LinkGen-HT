@@ -19,8 +19,10 @@ import server
 from nesslink import DirectDownloadLinkException, direct_link_generator
 from nesslink.cache import clear_cache, get_cached, set_cached
 from nesslink.extractors.audio import extract_bandcamp_from_html
+from nesslink.extractors.dailymotion import build_dailymotion_response, extract_dailymotion_id
 from nesslink.extractors.facebook import extract_facebook_from_html
 from nesslink.extractors.gdrive import extract_gdrive_file_id, parse_gdrive_confirm_html
+from nesslink.extractors.imgur import build_imgur_post_response
 from nesslink.extractors.instagram import (
     build_instagram_graphql_response,
     extract_instagram_from_embed_html,
@@ -31,6 +33,7 @@ from nesslink.extractors.reddit import build_reddit_json_response
 from nesslink.extractors.telegram import extract_telegram_from_html
 from nesslink.extractors.threads import extract_threads_from_html
 from nesslink.extractors.tiktok import build_tiktok_response
+from nesslink.extractors.twitch import build_twitch_clip_response, extract_twitch_clip_slug
 from nesslink.extractors.twitter import build_fxtwitter_response, build_vxtwitter_response
 from nesslink.extractors.ytdlp import build_format_choices, format_ytdlp_error
 from nesslink.security import clean_filename, host_matches, validate_public_url
@@ -555,6 +558,64 @@ class TestCacheStreamAndNewExtractors(unittest.TestCase):
         r2 = extract_bandcamp_from_html(h2)
         self.assertIn("contents", r2)
         self.assertEqual(len(r2["contents"]), 2)
+
+    def test_imgur_single_gifv_and_album(self):
+        post = {
+            "title": "Cat GIF",
+            "media": [{"id": "abc12", "url": "https://i.imgur.com/abc12.gifv", "mime_type": "video/mp4"}],
+        }
+        r1 = build_imgur_post_response(post, "abc12")
+        self.assertEqual(r1["url"], "https://i.imgur.com/abc12.mp4")
+
+        album = {
+            "title": "Photo Dump",
+            "media": [
+                {"id": "p1", "url": "https://i.imgur.com/p1.jpg", "mime_type": "image/jpeg"},
+                {"id": "v2", "url": "https://i.imgur.com/v2.mp4", "mime_type": "video/mp4"},
+            ],
+        }
+        r2 = build_imgur_post_response(album, "alb1")
+        self.assertIn("contents", r2)
+        self.assertEqual(len(r2["contents"]), 2)
+
+    def test_twitch_clip_slug_and_qualities(self):
+        self.assertEqual(extract_twitch_clip_slug("https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage"), "AwkwardHelplessSalamanderSwiftRage")
+        self.assertEqual(extract_twitch_clip_slug("https://www.twitch.tv/shroud/clip/CoolSlug123"), "CoolSlug123")
+        clip = {
+            "title": "Insane clutch",
+            "durationSeconds": 28,
+            "thumbnailURL": "https://clips-media-assets2.twitch.tv/thumb.jpg",
+            "broadcaster": {"displayName": "Shroud"},
+            "videoQualities": [
+                {"quality": "720", "frameRate": 60, "sourceURL": "https://production.assets.clips.twitchcdn.net/720.mp4"},
+                {"quality": "1080", "frameRate": 60, "sourceURL": "https://production.assets.clips.twitchcdn.net/1080.mp4"},
+            ],
+            "playbackAccessToken": {"signature": "sig123", "value": '{"clip":"x"}'},
+        }
+        res = build_twitch_clip_response(clip, "CoolSlug123")
+        self.assertIn("1080.mp4", res["url"])
+        self.assertIn("sig=sig123", res["url"])
+        self.assertEqual(len(res["formats"]), 2)
+        self.assertEqual(res["formats"][0]["label"], "1080p60 MP4")
+        self.assertEqual(res["duration"], 28)
+
+    def test_dailymotion_id_and_metadata(self):
+        self.assertEqual(extract_dailymotion_id("https://www.dailymotion.com/video/x8abcde"), "x8abcde")
+        self.assertEqual(extract_dailymotion_id("https://dai.ly/x8abcde"), "x8abcde")
+        meta = {
+            "title": "Demo Clip",
+            "duration": 95,
+            "posters": {"720": "https://s1.dmcdn.net/thumb.jpg"},
+            "qualities": {
+                "720": [{"type": "video/mp4", "url": "https://cdn.dmcdn.net/720.mp4"}],
+                "480": [{"type": "video/mp4", "url": "https://cdn.dmcdn.net/480.mp4"}],
+                "auto": [{"type": "application/x-mpegURL", "url": "https://cdn.dmcdn.net/master.m3u8"}],
+            },
+        }
+        res = build_dailymotion_response(meta, "x8abcde")
+        self.assertEqual(res["url"], "https://cdn.dmcdn.net/720.mp4")
+        self.assertEqual(len(res["formats"]), 2)
+        self.assertEqual(res["duration"], 95)
 
 
 class TestEngineStatusAndServer(unittest.TestCase):

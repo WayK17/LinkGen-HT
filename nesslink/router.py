@@ -17,10 +17,12 @@ from .extractors.cloud_hosts import (
     pixeldrain,
     sourceforge,
 )
+from .extractors.dailymotion import dailymotion
 from .extractors.debrid_link import debrid_link
 from .extractors.facebook import facebook
 from .extractors.gdrive import gdrive
 from .extractors.gofile import gofile
+from .extractors.imgur import imgur
 from .extractors.instagram import instagram
 from .extractors.legacy_hosts import (
     akmfiles,
@@ -67,6 +69,7 @@ from .extractors.terabox import terabox
 from .extractors.threads import threads
 from .extractors.tiktok import tiktok
 from .extractors.transferit import transferit
+from .extractors.twitch import twitch
 from .extractors.twitter import twitter
 from .extractors.ytdlp import ytdlp_extract
 
@@ -157,6 +160,10 @@ def _resolve_link(link: str):
         "drive.usercontent.google.com",
         "bandcamp.com",
         "soundcloud.com",
+        "imgur.com",
+        "twitch.tv",
+        "dailymotion.com",
+        "dai.ly",
     )
 
     if Config.ALLDEBRID_API_KEY and not is_direct_media:
@@ -195,6 +202,12 @@ def _resolve_link(link: str):
         return bandcamp(link)
     if host_matches(domain, "soundcloud.com"):
         return soundcloud(link)
+    if host_matches(domain, "imgur.com"):
+        return imgur(link)
+    if host_matches(domain, "twitch.tv"):
+        return twitch(link)
+    if host_matches(domain, "dailymotion.com", "dai.ly"):
+        return dailymotion(link)
     if "yadi.sk" in link or "disk.yandex." in link:
         return yandex_disk(link)
     if host_matches(domain, "buzzheavier.com", "bzzhr.co", "bzzhr.to"):
