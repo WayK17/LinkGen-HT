@@ -4,14 +4,19 @@ import http.server
 import os
 import sys
 import threading
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, quote, urlparse
+
+from requests import Session
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from api.generate import handler as api_handler  # noqa: E402
+from nesslink import DirectDownloadLinkException, direct_link_generator  # noqa: E402
+from nesslink.security import validate_public_url  # noqa: E402
 from nesslink.status import get_engine_status  # noqa: E402
+from nesslink.stream_token import attach_stream_urls, verify_stream_token  # noqa: E402
 
 ALLOWED_STATIC_PATHS = frozenset(
     {
@@ -56,6 +61,88 @@ class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
     def do_OPTIONS(self):
         api_handler.do_OPTIONS(self)
 
+    def _handle_generate(self):
+        try:
+            query_components = parse_qs(urlparse(self.path).query)
+            url_to_process = query_components.get("url", [None])[0]
+            if not url_to_process:
+                self.send_json_response(
+                    {"error": "Parámetro 'url' no encontrado."}, 400
+                )
+                return
+            result = direct_link_generator(url_to_process)
+            if isinstance(result, dict):
+                result = attach_stream_urls(result)
+            self.send_json_response(result, 200)
+        except DirectDownloadLinkException as e:
+            self.send_json_response({"error": str(e)}, 400)
+        except Exception as e:
+            print(
+                f"[NESS Link] Unhandled error ({type(e).__name__}): {e}",
+                file=sys.stderr,
+                flush=True,
+            )
+            self.send_json_response(
+                {"error": "Error interno del servidor al procesar el enlace."},
+                500,
+            )
+
+    def _handle_stream(self):
+        token = parse_qs(urlparse(self.path).query).get("t", [None])[0]
+        payload = verify_stream_token(token or "")
+        if not payload:
+            self.send_json_response({"error": "Token de descarga inválido o expirado."}, 403)
+            return
+
+        target_url = payload["u"]
+        filename = payload.get("f") or "archivo"
+        try:
+            validate_public_url(target_url)
+        except DirectDownloadLinkException as e:
+            self.send_json_response({"error": str(e)}, 403)
+            return
+
+        req_headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/131.0.0.0 Safari/537.36"
+            )
+        }
+        if rng := self.headers.get("Range"):
+            req_headers["Range"] = rng
+
+        try:
+            with Session() as session:
+                with session.get(
+                    target_url,
+                    headers=req_headers,
+                    stream=True,
+                    timeout=(10, 60),
+                    allow_redirects=True,
+                ) as upstream:
+                    self.send_response(upstream.status_code)
+                    ct = upstream.headers.get("Content-Type") or "application/octet-stream"
+                    self.send_header("Content-Type", ct)
+                    if cl := upstream.headers.get("Content-Length"):
+                        self.send_header("Content-Length", cl)
+                    if cr := upstream.headers.get("Content-Range"):
+                        self.send_header("Content-Range", cr)
+                    self.send_header("Accept-Ranges", upstream.headers.get("Accept-Ranges", "bytes"))
+                    ascii_name = filename.encode("ascii", "ignore").decode("ascii").replace('"', "") or "archivo"
+                    self.send_header(
+                        "Content-Disposition",
+                        f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}",
+                    )
+                    self.end_headers()
+                    for chunk in upstream.iter_content(chunk_size=65536):
+                        if chunk:
+                            self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:
+            print(f"[NESS Link] Stream error: {e}", file=sys.stderr, flush=True)
+
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/generate":
@@ -66,9 +153,12 @@ class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
                 )
                 return
             try:
-                api_handler.do_GET(self)
+                self._handle_generate()
             finally:
                 _EXTRACTION_SEMAPHORE.release()
+            return
+        if path == "/api/stream":
+            self._handle_stream()
             return
         if path == "/api/status":
             self.send_json_response(get_engine_status(), 200)

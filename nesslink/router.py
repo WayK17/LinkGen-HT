@@ -2,6 +2,7 @@
 
 from urllib.parse import urlparse
 
+from .cache import get_cached, set_cached
 from .config import Config, is_share_link
 from .exceptions import DirectDownloadLinkException
 from .security import host_matches, validate_public_url
@@ -56,6 +57,8 @@ from .extractors.legacy_hosts import (
     yandex_disk,
 )
 from .extractors.mediafire import mediafire
+from .extractors.pinterest import pinterest
+from .extractors.reddit import reddit
 from .extractors.terabox import terabox
 from .extractors.threads import threads
 from .extractors.tiktok import tiktok
@@ -96,9 +99,21 @@ DEAD_DOMAINS = (
 )
 
 
-def direct_link_generator(link: str):
+def direct_link_generator(link: str, bypass_cache: bool = False):
     """Resolve a shared URL or magnet link into direct download URL(s)."""
     link = (link or "").strip()
+    if not bypass_cache:
+        cached = get_cached(link)
+        if cached is not None:
+            return cached
+
+    result = _resolve_link(link)
+    if result is not None and not bypass_cache:
+        set_cached(link, result)
+    return result
+
+
+def _resolve_link(link: str):
     if link.lower().startswith("magnet:"):
         if Config.ALLDEBRID_API_KEY:
             return alldebrid_resolve(link)
@@ -124,6 +139,10 @@ def direct_link_generator(link: str):
         "instagram.com",
         "threads.net",
         "threads.com",
+        "pinterest.com",
+        "pin.it",
+        "reddit.com",
+        "redd.it",
     )
 
     if Config.ALLDEBRID_API_KEY and not is_direct_media:
@@ -150,6 +169,10 @@ def direct_link_generator(link: str):
         return threads(link)
     if host_matches(domain, "instagram.com"):
         return instagram(link)
+    if host_matches(domain, "pinterest.com", "pin.it") or ".pinterest." in domain:
+        return pinterest(link)
+    if host_matches(domain, "reddit.com", "redd.it"):
+        return reddit(link)
     if "yadi.sk" in link or "disk.yandex." in link:
         return yandex_disk(link)
     if host_matches(domain, "buzzheavier.com", "bzzhr.co", "bzzhr.to"):

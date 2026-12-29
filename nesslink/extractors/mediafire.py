@@ -2,16 +2,54 @@
 
 from base64 import b64decode
 from os import path as ospath
-from re import findall
+from re import findall, search
 from urllib.parse import urlparse
 
 from cloudscraper import create_scraper
 from lxml.etree import HTML
+from requests import get as requests_get
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from ..config import PASSWORD_ERROR_MESSAGE
 from ..exceptions import DirectDownloadLinkException
+
+
+def fetch_mediafire_file_info(url: str) -> dict | None:
+    """Fetch public file metadata via MediaFire's official API v1.5 (no Cloudflare challenge)."""
+    m = search(r"mediafire\.com/(?:file|file_premium|download)/([a-zA-Z0-9]+)", url)
+    if not m:
+        return None
+    quick_key = m.group(1)
+    try:
+        r = requests_get(
+            f"https://www.mediafire.com/api/1.5/file/get_info.php?quick_key={quick_key}&response_format=json",
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=10,
+        )
+        if r.status_code != 200:
+            return None
+        info = (r.json().get("response") or {}).get("file_info") or {}
+        if not info.get("filename"):
+            return None
+        size = 0
+        try:
+            size = int(info.get("size") or 0)
+        except (ValueError, TypeError):
+            pass
+        return {
+            "url": url,
+            "filename": info["filename"],
+            "size": size,
+            "hash": info.get("hash") or "",
+            "external_only": True,
+            "notice": (
+                "MediaFire activó verificación anti-bot (Cloudflare) desde este servidor. "
+                "Abre el archivo directamente en tu navegador para descargarlo."
+            ),
+        }
+    except Exception:
+        return None
 
 
 def extract_mediafire_from_html(html):
@@ -71,6 +109,8 @@ def mediafire(url: str, session=None):
             "Just a moment..." in resp.text and "action=check" in resp.url
         ):
             session.close()
+            if meta := fetch_mediafire_file_info(url):
+                return meta
             raise DirectDownloadLinkException(
                 "ERROR: MediaFire solicitó verificación anti-bot (Cloudflare HTTP 403). Ábrelo directamente en tu navegador."
             )

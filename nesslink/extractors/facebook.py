@@ -76,9 +76,6 @@ def extract_facebook_from_html(html: str) -> dict | None:
             }
         )
 
-    if not choices:
-        return None
-
     title = ""
     if tm := search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']', html, IGNORECASE):
         title = unescape(tm.group(1)).strip()
@@ -91,16 +88,58 @@ def extract_facebook_from_html(html: str) -> dict | None:
     if im := search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', html, IGNORECASE):
         thumb = unescape(im.group(1)).strip()
 
-    best = choices[0]
-    res = {
-        "url": best["url"],
-        "filename": clean_filename(title, "facebook_video", "mp4"),
-    }
-    if len(choices) > 1:
-        res["formats"] = choices
-    if thumb.startswith(("http://", "https://")):
-        res["thumbnail"] = thumb
-    return res
+    if choices:
+        best = choices[0]
+        res = {
+            "url": best["url"],
+            "filename": clean_filename(title, "facebook_video", "mp4"),
+        }
+        if len(choices) > 1:
+            res["formats"] = choices
+        if thumb.startswith(("http://", "https://")):
+            res["thumbnail"] = thumb
+        return res
+
+    # Fallback: Facebook single photo or photo album
+    photos = []
+    for pat in (
+        r'"photo_image"\s*:\s*\{[^}]*"uri"\s*:\s*"([^"]+)"',
+        r'"image"\s*:\s*\{[^}]*"uri"\s*:\s*"(https?:\\/\\/scontent[^"]+)"',
+    ):
+        for m in findall(pat, html):
+            u = _decode_fb_url(m)
+            if u.startswith(("http://", "https://")) and "scontent" in u and u not in photos:
+                photos.append(u)
+
+    if len(photos) > 1:
+        contents = [
+            {
+                "filename": clean_filename(f"facebook_foto_{idx}", f"foto_{idx}", "jpg"),
+                "path": "",
+                "url": u,
+                "thumbnail": u,
+            }
+            for idx, u in enumerate(photos[:20], start=1)
+        ]
+        return {
+            "contents": contents,
+            "title": clean_filename(title, "Facebook_album", "", max_len=70),
+            "total_size": 0,
+            "header": "",
+        }
+    if photos:
+        return {
+            "url": photos[0],
+            "filename": clean_filename(title, "facebook_foto", "jpg"),
+            "thumbnail": photos[0],
+        }
+    if thumb.startswith(("http://", "https://")) and "scontent" in thumb:
+        return {
+            "url": thumb,
+            "filename": clean_filename(title, "facebook_foto", "jpg"),
+            "thumbnail": thumb,
+        }
+    return None
 
 
 def facebook(url: str):

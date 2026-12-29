@@ -17,18 +17,22 @@ if ROOT_DIR not in sys.path:
 
 import server
 from nesslink import DirectDownloadLinkException, direct_link_generator
+from nesslink.cache import clear_cache, get_cached, set_cached
 from nesslink.extractors.facebook import extract_facebook_from_html
 from nesslink.extractors.instagram import (
     build_instagram_graphql_response,
     extract_instagram_from_embed_html,
 )
 from nesslink.extractors.mediafire import extract_mediafire_from_html
+from nesslink.extractors.pinterest import extract_pinterest_from_html
+from nesslink.extractors.reddit import build_reddit_json_response
 from nesslink.extractors.threads import extract_threads_from_html
 from nesslink.extractors.tiktok import build_tiktok_response
 from nesslink.extractors.twitter import build_fxtwitter_response, build_vxtwitter_response
 from nesslink.extractors.ytdlp import build_format_choices, format_ytdlp_error
 from nesslink.security import clean_filename, host_matches, validate_public_url
 from nesslink.status import get_engine_status
+from nesslink.stream_token import attach_stream_urls, sign_stream_token, verify_stream_token
 
 
 class TestRouter(unittest.TestCase):
@@ -383,6 +387,104 @@ class TestThreadsAndInstagram(unittest.TestCase):
         self.assertEqual(res["thumbnail"], "https://scontent.cdninstagram.com/i.jpg")
 
 
+class TestCacheStreamAndNewExtractors(unittest.TestCase):
+    def test_ttl_cache_roundtrip_and_isolation(self):
+        clear_cache()
+        set_cached("https://example.com/a", {"url": "https://cdn.example.com/1.mp4"}, ttl=60)
+        got = get_cached("https://example.com/a")
+        self.assertEqual(got["url"], "https://cdn.example.com/1.mp4")
+        got["url"] = "mutated"
+        self.assertEqual(get_cached("https://example.com/a")["url"], "https://cdn.example.com/1.mp4")
+        clear_cache()
+
+    def test_hmac_stream_token_sign_verify_and_attach(self):
+        tok = sign_stream_token("https://cdn.example.com/v.mp4", "demo.mp4", ttl=120)
+        payload = verify_stream_token(tok)
+        self.assertIsNotNone(payload)
+        self.assertEqual(payload["u"], "https://cdn.example.com/v.mp4")
+        self.assertIsNone(verify_stream_token(tok + "tampered"))
+
+        attached = attach_stream_urls({"url": "https://cdn.example.com/v.mp4", "filename": "demo.mp4"})
+        self.assertTrue(attached["stream_url"].startswith("/api/stream?t="))
+
+    def test_pinterest_video_and_image_extraction(self):
+        vid_html = (
+            '<meta property="og:title" content="DIY Lamp"/>'
+            '{"url":"https://v1.pinimg.com/videos/mc/720p/ab/cd/clip.mp4"}'
+            '<meta property="og:image" content="https://i.pinimg.com/736x/ab/cd/pic.jpg"/>'
+        )
+        res = extract_pinterest_from_html(vid_html)
+        self.assertTrue(res["url"].endswith(".mp4"))
+        self.assertIn("/originals/", res["thumbnail"])
+
+        img_html = '<meta property="og:image" content="https://i.pinimg.com/564x/aa/bb/photo.jpg"/>'
+        ires = extract_pinterest_from_html(img_html)
+        self.assertEqual(ires["url"], "https://i.pinimg.com/originals/aa/bb/photo.jpg")
+
+    def test_reddit_gallery_and_video(self):
+        gallery_payload = [
+            {
+                "data": {
+                    "children": [
+                        {
+                            "data": {
+                                "id": "abc12",
+                                "title": "Photo set",
+                                "is_gallery": True,
+                                "gallery_data": {"items": [{"media_id": "m1"}, {"media_id": "m2"}]},
+                                "media_metadata": {
+                                    "m1": {"m": "image/jpg", "s": {"u": "https://i.redd.it/1.jpg"}},
+                                    "m2": {"m": "image/png", "s": {"u": "https://i.redd.it/2.png"}},
+                                },
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+        gres = build_reddit_json_response(gallery_payload)
+        self.assertIn("contents", gres)
+        self.assertEqual(len(gres["contents"]), 2)
+
+        vid_payload = [
+            {
+                "data": {
+                    "children": [
+                        {
+                            "data": {
+                                "id": "vid99",
+                                "title": "Cool clip",
+                                "is_video": True,
+                                "secure_media": {
+                                    "reddit_video": {
+                                        "fallback_url": "https://v.redd.it/x/DASH_720.mp4",
+                                        "hls_url": "https://v.redd.it/x/HLSPlaylist.m3u8",
+                                        "height": 720,
+                                        "duration": 15,
+                                    }
+                                },
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+        vres = build_reddit_json_response(vid_payload)
+        self.assertEqual(vres["url"], "https://v.redd.it/x/DASH_720.mp4")
+        self.assertEqual(len(vres["formats"]), 2)
+        self.assertEqual(vres["duration"], 15)
+
+    def test_facebook_photo_album_extraction(self):
+        html = (
+            '<meta property="og:title" content="Trip Album"/>'
+            '"photo_image":{"uri":"https:\\/\\/scontent.xx.fbcdn.net\\/1.jpg"}'
+            '"photo_image":{"uri":"https:\\/\\/scontent.xx.fbcdn.net\\/2.jpg"}'
+        )
+        res = extract_facebook_from_html(html)
+        self.assertIn("contents", res)
+        self.assertEqual(len(res["contents"]), 2)
+
+
 class TestEngineStatusAndServer(unittest.TestCase):
     def test_engine_status_shape(self):
         st = get_engine_status()
@@ -436,6 +538,13 @@ class TestEngineStatusAndServer(unittest.TestCase):
                     urllib.request.urlopen(f"http://127.0.0.1:{port}{forbidden}", timeout=5)
                 self.assertEqual(ctx.exception.code, 404)
                 ctx.exception.close()
+
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(
+                    f"http://127.0.0.1:{port}/api/stream?t=invalid.token", timeout=5
+                )
+            self.assertEqual(ctx.exception.code, 403)
+            ctx.exception.close()
 
             with self.assertRaises(urllib.error.HTTPError) as ctx:
                 urllib.request.urlopen(
