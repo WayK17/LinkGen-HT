@@ -18,7 +18,9 @@ if ROOT_DIR not in sys.path:
 import server
 from nesslink import DirectDownloadLinkException, direct_link_generator
 from nesslink.cache import clear_cache, get_cached, set_cached
+from nesslink.extractors.audio import extract_bandcamp_from_html
 from nesslink.extractors.facebook import extract_facebook_from_html
+from nesslink.extractors.gdrive import extract_gdrive_file_id, parse_gdrive_confirm_html
 from nesslink.extractors.instagram import (
     build_instagram_graphql_response,
     extract_instagram_from_embed_html,
@@ -26,11 +28,13 @@ from nesslink.extractors.instagram import (
 from nesslink.extractors.mediafire import extract_mediafire_from_html
 from nesslink.extractors.pinterest import extract_pinterest_from_html
 from nesslink.extractors.reddit import build_reddit_json_response
+from nesslink.extractors.telegram import extract_telegram_from_html
 from nesslink.extractors.threads import extract_threads_from_html
 from nesslink.extractors.tiktok import build_tiktok_response
 from nesslink.extractors.twitter import build_fxtwitter_response, build_vxtwitter_response
 from nesslink.extractors.ytdlp import build_format_choices, format_ytdlp_error
 from nesslink.security import clean_filename, host_matches, validate_public_url
+from nesslink.shorteners import is_shortener_domain
 from nesslink.status import get_engine_status
 from nesslink.stream_token import attach_stream_urls, sign_stream_token, verify_stream_token
 
@@ -483,6 +487,74 @@ class TestCacheStreamAndNewExtractors(unittest.TestCase):
         res = extract_facebook_from_html(html)
         self.assertIn("contents", res)
         self.assertEqual(len(res["contents"]), 2)
+
+    def test_shortener_domain_detection(self):
+        self.assertTrue(is_shortener_domain("t.co"))
+        self.assertTrue(is_shortener_domain("bit.ly"))
+        self.assertTrue(is_shortener_domain("tinyurl.com"))
+        self.assertFalse(is_shortener_domain("bit.ly.evil.tld"))
+        self.assertFalse(is_shortener_domain("youtube.com"))
+
+    def test_telegram_video_and_album_parsing(self):
+        vid_html = (
+            '<div class="tgme_widget_message_text">Nuevo trailer</div>'
+            '<i class="tgme_widget_message_video_thumb" style="background-image:url(\'https://cdn4.telesco.pe/thumb.jpg\')"></i>'
+            '<video src="https://cdn4.telesco.pe/video.mp4"></video>'
+        )
+        vres = extract_telegram_from_html(vid_html, "noticias", "42")
+        self.assertEqual(vres["url"], "https://cdn4.telesco.pe/video.mp4")
+        self.assertEqual(vres["thumbnail"], "https://cdn4.telesco.pe/thumb.jpg")
+        self.assertEqual(vres["filename"], "Nuevo trailer.mp4")
+
+        alb_html = (
+            '<a class="tgme_widget_message_photo_wrap" style="background-image:url(\'https://cdn4.telesco.pe/1.jpg\')"></a>'
+            '<a class="tgme_widget_message_photo_wrap" style="background-image:url(\'https://cdn4.telesco.pe/2.jpg\')"></a>'
+        )
+        ares = extract_telegram_from_html(alb_html, "fotos", "99")
+        self.assertIn("contents", ares)
+        self.assertEqual(len(ares["contents"]), 2)
+
+    def test_gdrive_id_and_confirm_form(self):
+        fid = extract_gdrive_file_id("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing")
+        self.assertEqual(fid, "1AbCdEfGhIjKlMnOpQr")
+        html = (
+            '<span class="uc-name-size"><a href="/open?id=1AbCdEfGhIjKlMnOpQr">backup.zip</a></span>'
+            '<form id="download-form" action="https://drive.usercontent.google.com/download">'
+            '<input type="hidden" name="uuid" value="xyz-123"/>'
+            '<input type="hidden" name="confirm" value="t"/></form>'
+        )
+        res = parse_gdrive_confirm_html(html, fid)
+        self.assertEqual(res["filename"], "backup.zip")
+        self.assertIn("uuid=xyz-123", res["url"])
+        self.assertIn("confirm=t", res["url"])
+
+    def test_bandcamp_track_and_album(self):
+        single = {
+            "artist": "Synth Artist",
+            "current": {"title": "Night Drive"},
+            "trackinfo": [
+                {"title": "Night Drive", "duration": 215.2, "file": {"mp3-128": "https://t4.bcbits.com/stream/1.mp3"}}
+            ],
+        }
+        import html as html_mod
+        h1 = f'<meta property="og:image" content="https://f4.bcbits.com/img/a1.jpg"/><script data-tralbum="{html_mod.escape(json.dumps(single))}"></script>'
+        r1 = extract_bandcamp_from_html(h1)
+        self.assertEqual(r1["url"], "https://t4.bcbits.com/stream/1.mp3")
+        self.assertEqual(r1["duration"], 215)
+        self.assertEqual(r1["thumbnail"], "https://f4.bcbits.com/img/a1.jpg")
+
+        album = {
+            "artist": "Synth Artist",
+            "current": {"title": "EP"},
+            "trackinfo": [
+                {"title": "Intro", "file": {"mp3-128": "https://t4.bcbits.com/stream/1.mp3"}},
+                {"title": "Outro", "file": {"mp3-128": "https://t4.bcbits.com/stream/2.mp3"}},
+            ],
+        }
+        h2 = f'<script data-tralbum="{html_mod.escape(json.dumps(album))}"></script>'
+        r2 = extract_bandcamp_from_html(h2)
+        self.assertIn("contents", r2)
+        self.assertEqual(len(r2["contents"]), 2)
 
 
 class TestEngineStatusAndServer(unittest.TestCase):

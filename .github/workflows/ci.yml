@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Compile-check Python sources
+        run: |
+          python -m py_compile server.py api/generate.py api/status.py
+          python -m compileall -q nesslink tests
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate inline JS syntax in index.html
+        run: |
+          python - <<'PY'
+          import re, subprocess, tempfile
+          html = open("index.html", encoding="utf-8").read()
+          m = re.search(r"<script>([\s\S]*?)</script>", html)
+          assert m, "No <script> block found in index.html"
+          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as f:
+              f.write(m.group(1))
+              path = f.name
+          subprocess.run(["node", "--check", path], check=True)
+          print("index.html JS syntax OK")
+          PY

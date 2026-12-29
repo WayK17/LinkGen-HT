@@ -6,7 +6,9 @@ from .cache import get_cached, set_cached
 from .config import Config, is_share_link
 from .exceptions import DirectDownloadLinkException
 from .security import host_matches, validate_public_url
+from .shorteners import expand_short_url, is_shortener_domain
 from .extractors.alldebrid import alldebrid_resolve
+from .extractors.audio import bandcamp, soundcloud
 from .extractors.cloud_hosts import (
     buzzheavier,
     gdflix,
@@ -17,6 +19,7 @@ from .extractors.cloud_hosts import (
 )
 from .extractors.debrid_link import debrid_link
 from .extractors.facebook import facebook
+from .extractors.gdrive import gdrive
 from .extractors.gofile import gofile
 from .extractors.instagram import instagram
 from .extractors.legacy_hosts import (
@@ -59,6 +62,7 @@ from .extractors.legacy_hosts import (
 from .extractors.mediafire import mediafire
 from .extractors.pinterest import pinterest
 from .extractors.reddit import reddit
+from .extractors.telegram import telegram
 from .extractors.terabox import terabox
 from .extractors.threads import threads
 from .extractors.tiktok import tiktok
@@ -122,6 +126,9 @@ def _resolve_link(link: str):
         )
 
     domain = validate_public_url(link)
+    if is_shortener_domain(domain):
+        link = expand_short_url(link)
+        domain = validate_public_url(link)
 
     is_direct_media = host_matches(
         domain,
@@ -143,6 +150,13 @@ def _resolve_link(link: str):
         "pin.it",
         "reddit.com",
         "redd.it",
+        "t.me",
+        "telegram.me",
+        "telegram.dog",
+        "drive.google.com",
+        "drive.usercontent.google.com",
+        "bandcamp.com",
+        "soundcloud.com",
     )
 
     if Config.ALLDEBRID_API_KEY and not is_direct_media:
@@ -173,6 +187,14 @@ def _resolve_link(link: str):
         return pinterest(link)
     if host_matches(domain, "reddit.com", "redd.it"):
         return reddit(link)
+    if host_matches(domain, "t.me", "telegram.me", "telegram.dog"):
+        return telegram(link)
+    if host_matches(domain, "drive.google.com", "drive.usercontent.google.com"):
+        return gdrive(link)
+    if host_matches(domain, "bandcamp.com"):
+        return bandcamp(link)
+    if host_matches(domain, "soundcloud.com"):
+        return soundcloud(link)
     if "yadi.sk" in link or "disk.yandex." in link:
         return yandex_disk(link)
     if host_matches(domain, "buzzheavier.com", "bzzhr.co", "bzzhr.to"):
