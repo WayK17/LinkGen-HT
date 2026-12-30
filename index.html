@@ -2300,6 +2300,8 @@
       { name: 'Yandex Disk', cat: 'cloud', sample: 'https://disk.yandex.com/d/...', match: /(yadi\.sk|disk\.yandex)/i },
       { name: 'OneDrive', cat: 'cloud', sample: 'https://1drv.ms/...', match: /1drv\.ms/i },
       { name: 'Google Drive', cat: 'cloud', sample: 'https://drive.google.com/file/d/...', match: /drive\.(?:usercontent\.)?google\.com/i },
+      { name: 'Google Docs', cat: 'cloud', sample: 'https://docs.google.com/document/d/...', match: /docs\.google\.com/i },
+      { name: 'arXiv', cat: 'cloud', sample: 'https://arxiv.org/abs/1706.03762', match: /arxiv\.org/i },
       { name: 'pCloud', cat: 'cloud', sample: 'https://u.pcloud.link/...', match: /pcloud\.link/i },
       { name: 'YouTube', cat: 'media', sample: 'https://www.youtube.com/watch?v=...', match: /(youtube\.com|youtu\.be)/i },
       { name: 'TikTok', cat: 'media', sample: 'https://www.tiktok.com/@user/video/...', match: /tiktok\.com/i },
@@ -2315,6 +2317,10 @@
       { name: 'Imgur', cat: 'media', sample: 'https://imgur.com/a/...', match: /imgur\.com/i },
       { name: 'Twitch Clips', cat: 'media', sample: 'https://clips.twitch.tv/...', match: /twitch\.tv/i },
       { name: 'Dailymotion', cat: 'media', sample: 'https://www.dailymotion.com/video/...', match: /(dailymotion\.com|dai\.ly)/i },
+      { name: 'Bilibili', cat: 'media', sample: 'https://www.bilibili.com/video/BV...', match: /(bilibili\.com|b23\.tv)/i },
+      { name: 'Niconico', cat: 'media', sample: 'https://www.nicovideo.jp/watch/sm...', match: /(nicovideo\.jp|nico\.ms)/i },
+      { name: 'Douyin', cat: 'media', sample: 'https://www.douyin.com/video/...', match: /douyin\.com/i },
+      { name: 'Xiaohongshu', cat: 'media', sample: 'https://www.xiaohongshu.com/explore/...', match: /(xiaohongshu\.com|xhslink\.com)/i },
       { name: 'KrakenFiles', cat: 'cloud', sample: 'https://krakenfiles.com/view/...', match: /krakenfiles\.com/i },
       { name: 'Streamtape', cat: 'media', sample: 'https://streamtape.com/v/...', match: /streamta(pe|\.pe)/i },
       { name: 'DoodStream', cat: 'media', sample: 'https://doodstream.com/d/...', match: /(dood|ds2play|d0o0d)/i },
@@ -3030,7 +3036,7 @@
           btn.type = 'button';
           btn.className = 'quality-btn';
           btn.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
-          const iconSvg = fmt.kind === 'audio' ? ICONS.audio : ICONS.video;
+          const iconSvg = fmt.kind === 'audio' ? ICONS.audio : fmt.kind === 'document' ? ICONS.file : ICONS.video;
           const sizeTxt = fmt.size ? ` · ${formatBytes(fmt.size)}` : '';
           btn.innerHTML = iconSvg;
           const lbl = document.createElement('span');

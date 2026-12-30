@@ -18,9 +18,11 @@ if ROOT_DIR not in sys.path:
 import server
 from nesslink import DirectDownloadLinkException, direct_link_generator
 from nesslink.cache import clear_cache, get_cached, set_cached
+from nesslink.extractors.arxiv import extract_arxiv_id, parse_arxiv_atom_title
 from nesslink.extractors.audio import extract_bandcamp_from_html
 from nesslink.extractors.dailymotion import build_dailymotion_response, extract_dailymotion_id
 from nesslink.extractors.facebook import extract_facebook_from_html
+from nesslink.extractors.gdocs import build_gdocs_response, parse_gdocs_url
 from nesslink.extractors.gdrive import extract_gdrive_file_id, parse_gdrive_confirm_html
 from nesslink.extractors.imgur import build_imgur_post_response
 from nesslink.extractors.instagram import (
@@ -616,6 +618,26 @@ class TestCacheStreamAndNewExtractors(unittest.TestCase):
         self.assertEqual(res["url"], "https://cdn.dmcdn.net/720.mp4")
         self.assertEqual(len(res["formats"]), 2)
         self.assertEqual(res["duration"], 95)
+
+    def test_gdocs_sheets_slides_exports(self):
+        self.assertEqual(
+            parse_gdocs_url("https://docs.google.com/document/u/0/d/1AbCdEfGhIjKlMnOpQr/edit"),
+            ("document", "1AbCdEfGhIjKlMnOpQr"),
+        )
+        doc = build_gdocs_response("document", "1AbCdEfGhIjKlMnOpQr", "Proyecto Final - Documentos de Google")
+        self.assertEqual(doc["filename"], "Proyecto Final.pdf")
+        self.assertEqual(len(doc["formats"]), 4)
+        self.assertEqual(doc["formats"][1]["ext"], "docx")
+
+        sheet = build_gdocs_response("spreadsheets", "1AbCdEfGhIjKlMnOpQr", "Presupuesto - Google Sheets")
+        self.assertEqual(sheet["filename"], "Presupuesto.xlsx")
+        self.assertEqual([f["ext"] for f in sheet["formats"]], ["xlsx", "pdf", "csv"])
+
+    def test_arxiv_id_and_atom_title(self):
+        self.assertEqual(extract_arxiv_id("https://arxiv.org/abs/1706.03762v7"), "1706.03762v7")
+        self.assertEqual(extract_arxiv_id("https://arxiv.org/pdf/hep-th/9901001.pdf"), "hep-th/9901001")
+        xml = "<feed><title>ArXiv Query</title><entry><title>Attention Is\n  All You Need</title></entry></feed>"
+        self.assertEqual(parse_arxiv_atom_title(xml), "Attention Is All You Need")
 
 
 class TestEngineStatusAndServer(unittest.TestCase):

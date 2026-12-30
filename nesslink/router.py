@@ -8,6 +8,7 @@ from .exceptions import DirectDownloadLinkException
 from .security import host_matches, validate_public_url
 from .shorteners import expand_short_url, is_shortener_domain
 from .extractors.alldebrid import alldebrid_resolve
+from .extractors.arxiv import arxiv
 from .extractors.audio import bandcamp, soundcloud
 from .extractors.cloud_hosts import (
     buzzheavier,
@@ -20,6 +21,7 @@ from .extractors.cloud_hosts import (
 from .extractors.dailymotion import dailymotion
 from .extractors.debrid_link import debrid_link
 from .extractors.facebook import facebook
+from .extractors.gdocs import gdocs
 from .extractors.gdrive import gdrive
 from .extractors.gofile import gofile
 from .extractors.imgur import imgur
@@ -164,6 +166,15 @@ def _resolve_link(link: str):
         "twitch.tv",
         "dailymotion.com",
         "dai.ly",
+        "docs.google.com",
+        "arxiv.org",
+        "bilibili.com",
+        "b23.tv",
+        "nicovideo.jp",
+        "nico.ms",
+        "douyin.com",
+        "xiaohongshu.com",
+        "xhslink.com",
     )
 
     if Config.ALLDEBRID_API_KEY and not is_direct_media:
@@ -198,6 +209,10 @@ def _resolve_link(link: str):
         return telegram(link)
     if host_matches(domain, "drive.google.com", "drive.usercontent.google.com"):
         return gdrive(link)
+    if host_matches(domain, "docs.google.com"):
+        return gdocs(link)
+    if host_matches(domain, "arxiv.org"):
+        return arxiv(link)
     if host_matches(domain, "bandcamp.com"):
         return bandcamp(link)
     if host_matches(domain, "soundcloud.com"):
