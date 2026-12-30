@@ -31,6 +31,7 @@ from nesslink.extractors.instagram import (
 )
 from nesslink.extractors.mediafire import extract_mediafire_from_html
 from nesslink.extractors.pinterest import extract_pinterest_from_html
+from nesslink.extractors.pixiv import build_pixiv_response, extract_pixiv_id
 from nesslink.extractors.reddit import build_reddit_json_response
 from nesslink.extractors.telegram import extract_telegram_from_html
 from nesslink.extractors.threads import extract_threads_from_html
@@ -638,6 +639,38 @@ class TestCacheStreamAndNewExtractors(unittest.TestCase):
         self.assertEqual(extract_arxiv_id("https://arxiv.org/pdf/hep-th/9901001.pdf"), "hep-th/9901001")
         xml = "<feed><title>ArXiv Query</title><entry><title>Attention Is\n  All You Need</title></entry></feed>"
         self.assertEqual(parse_arxiv_atom_title(xml), "Attention Is All You Need")
+
+    def test_pixiv_single_manga_and_ugoira(self):
+        self.assertEqual(extract_pixiv_id("https://www.pixiv.net/en/artworks/100000000"), "100000000")
+        self.assertEqual(extract_pixiv_id("https://www.pixiv.net/member_illust.php?mode=medium&illust_id=55555"), "55555")
+
+        body = {
+            "illustId": "100000000",
+            "title": "Artwork",
+            "userName": "Artist",
+            "illustType": 0,
+            "urls": {
+                "original": "https://i.pximg.net/img-original/img/100000000_p0.png",
+                "regular": "https://i.pximg.net/img-master/img/100000000_p0_master1200.jpg",
+            },
+        }
+        r1 = build_pixiv_response(body)
+        self.assertEqual(r1["url"], "https://i.pixiv.re/img-original/img/100000000_p0.png")
+        self.assertEqual(r1["filename"], "Artist - Artwork.png")
+
+        pages = [
+            {"urls": {"original": "https://i.pximg.net/img-original/1_p0.jpg", "small": "https://i.pximg.net/small/1_p0.jpg"}},
+            {"urls": {"original": "https://i.pximg.net/img-original/1_p1.jpg", "small": "https://i.pximg.net/small/1_p1.jpg"}},
+        ]
+        r2 = build_pixiv_response(body, pages=pages)
+        self.assertIn("contents", r2)
+        self.assertEqual(len(r2["contents"]), 2)
+        self.assertTrue(r2["contents"][0]["url"].startswith("https://i.pixiv.re/"))
+
+        ug_body = {**body, "illustType": 2}
+        r3 = build_pixiv_response(ug_body, ugoira_meta={"originalSrc": "https://i.pximg.net/img-zip-ugoira/100000000_ugoira1920x1080.zip"})
+        self.assertTrue(r3["url"].endswith(".zip"))
+        self.assertTrue(r3["url"].startswith("https://i.pixiv.re/"))
 
 
 class TestEngineStatusAndServer(unittest.TestCase):

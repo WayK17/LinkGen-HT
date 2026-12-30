@@ -65,6 +65,7 @@ from .extractors.legacy_hosts import (
 )
 from .extractors.mediafire import mediafire
 from .extractors.pinterest import pinterest
+from .extractors.pixiv import pixiv
 from .extractors.reddit import reddit
 from .extractors.telegram import telegram
 from .extractors.terabox import terabox
@@ -153,6 +154,8 @@ def _resolve_link(link: str):
         "threads.com",
         "pinterest.com",
         "pin.it",
+        "pixiv.net",
+        "phixiv.net",
         "reddit.com",
         "redd.it",
         "t.me",
@@ -203,6 +206,8 @@ def _resolve_link(link: str):
         return instagram(link)
     if host_matches(domain, "pinterest.com", "pin.it") or ".pinterest." in domain:
         return pinterest(link)
+    if host_matches(domain, "pixiv.net", "phixiv.net"):
+        return pixiv(link)
     if host_matches(domain, "reddit.com", "redd.it"):
         return reddit(link)
     if host_matches(domain, "t.me", "telegram.me", "telegram.dog"):
