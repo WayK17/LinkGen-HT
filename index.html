@@ -2023,12 +2023,12 @@
           <span class="kbd">Ctrl+K</span>
         </button>
         <a
-          href="https://github.com/WayK17/LinkGen-HT"
+          href="https://github.com/WayK17/NESS-Link"
           target="_blank"
           rel="noopener noreferrer"
           class="icon-btn square"
-          aria-label="Repositorio en GitHub"
-          title="Ver código en GitHub"
+          aria-label="GitHub"
+          title="GitHub"
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/>
@@ -2043,38 +2043,20 @@
     <section class="command-stage">
       <div class="hero-head">
         <div class="hero-copy">
-          <h1 class="task-title">Descargas directas sin esperas</h1>
-          <p class="task-desc">
-            Resuelve enlaces de archivos y carpetas en segundos. Copia la URL directa o envíala a tu gestor de descargas favorito.
-          </p>
-        </div>
-        <div class="hero-meta-stats">
-          <div class="mini-stat">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/>
-            </svg>
-            <strong>20+</strong> servidores
-          </div>
-          <div class="mini-stat">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
-            </svg>
-            <strong>Video</strong> y carpetas
-          </div>
+          <h1 class="task-title">Descargas directas</h1>
         </div>
       </div>
 
       <form id="resolver-form" class="resolver-panel" novalidate>
         <div class="resolver-mode-bar">
-          <div class="mode-switch" role="tablist" aria-label="Modo de extracción">
+          <div class="mode-switch" role="tablist" aria-label="Modo">
             <button type="button" id="mode-single-btn" class="mode-tab" role="tab" aria-selected="true" aria-controls="single-panel" tabindex="0">
-              Enlace único
+              Individual
             </button>
             <button type="button" id="mode-batch-btn" class="mode-tab" role="tab" aria-selected="false" aria-controls="batch-panel" tabindex="-1">
-              Por lotes
+              Lotes
             </button>
           </div>
-          <span id="mode-hint" class="mode-hint">Compatible con Compartir en Android</span>
         </div>
 
         <div id="single-panel" role="tabpanel" aria-labelledby="mode-single-btn">
@@ -2093,7 +2075,7 @@
               inputmode="url"
               autocomplete="off"
               spellcheck="false"
-              placeholder="Pega tu enlace aquí..."
+              placeholder="Pega un enlace..."
               class="link-input"
             />
             <div class="input-inline-actions">
@@ -2114,7 +2096,7 @@
           </div>
 
           <button type="submit" id="generate-button" class="primary-btn">
-            <span class="btn-label">Extraer enlace</span>
+            <span class="btn-label">Extraer</span>
             <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
             </svg>
@@ -2145,7 +2127,7 @@
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
             </svg>
-            <span>¿Tiene contraseña?</span>
+            <span>Contraseña</span>
           </button>
         </div>
         </div>
@@ -2158,7 +2140,7 @@
               class="batch-textarea"
               rows="4"
               spellcheck="false"
-              placeholder="Pega varios enlaces (uno por línea)...&#10;https://transfer.it/t/...&#10;https://www.tiktok.com/..."
+              placeholder="Un enlace por línea..."
             ></textarea>
           </div>
           <div class="batch-toolbar">
@@ -2179,7 +2161,7 @@
               </button>
             </div>
             <button type="button" id="batch-run-btn" class="primary-btn">
-              <span class="btn-label">Extraer lote</span>
+              <span class="btn-label">Extraer</span>
               <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
               </svg>
@@ -2199,7 +2181,7 @@
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
             </svg>
-            <span>Actividad reciente</span>
+            <span>Recientes</span>
             <span id="history-count" class="count-pill">0</span>
           </h2>
           <button type="button" id="clear-history-btn" class="text-btn" hidden>Limpiar</button>
@@ -2213,8 +2195,7 @@
               <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
             </svg>
           </div>
-          <div class="empty-history-title">Sin extracciones todavía</div>
-          <p class="empty-history-desc">Los enlaces que resuelvas aparecerán aquí para volver a copiarlos o abrirlos en un clic.</p>
+          <div class="empty-history-title">Sin actividad</div>
         </div>
       </div>
 
@@ -2225,7 +2206,7 @@
               <rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/>
               <line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>
             </svg>
-            <span>Servidores compatibles</span>
+            <span>Compatibles</span>
           </h2>
         </div>
 
@@ -2243,9 +2224,9 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>© 2026 NESS Link · Ecosistema NESS</span>
+      <span>NESS Link</span>
       <a
-        href="https://github.com/WayK17/LinkGen-HT"
+        href="https://github.com/WayK17/NESS-Link"
         target="_blank"
         rel="noopener noreferrer"
         class="footer-link"
@@ -2601,7 +2582,7 @@
         }, 550);
       } else {
         generateButton.innerHTML = `
-          <span class="btn-label">Extraer enlace</span>
+          <span class="btn-label">Extraer</span>
           <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
           </svg>`;
@@ -2954,7 +2935,7 @@
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
       copyBtn.className = 'btn-action primary';
-      copyBtn.innerHTML = `${ICONS.copy}<span>Copiar enlace directo</span>`;
+      copyBtn.innerHTML = `${ICONS.copy}<span>Copiar</span>`;
       copyBtn.addEventListener('click', () => copyText(activeUrl, copyBtn));
 
       const downloadA = document.createElement('a');
@@ -2962,7 +2943,7 @@
       downloadA.target = '_blank';
       downloadA.rel = 'noopener noreferrer';
       downloadA.className = 'btn-action secondary';
-      downloadA.innerHTML = `${ICONS.download}<span>${data?.external_only ? 'Abrir en navegador' : 'Descargar ahora'}</span>`;
+      downloadA.innerHTML = `${ICONS.download}<span>${data?.external_only ? 'Abrir' : 'Descargar'}</span>`;
 
       const previewBox = document.createElement('div');
       previewBox.className = 'preview-box';
@@ -3373,7 +3354,6 @@
     const batchPasteBtn = document.getElementById('batch-paste-btn');
     const batchClearBtn = document.getElementById('batch-clear-btn');
     const batchRunBtn = document.getElementById('batch-run-btn');
-    const modeHint = document.getElementById('mode-hint');
 
     let activeMode = 'single';
     let batchRunning = false;
@@ -3409,9 +3389,6 @@
       modeBatchBtn.tabIndex = isBatch ? 0 : -1;
       singlePanel.hidden = isBatch;
       batchPanel.hidden = !isBatch;
-      modeHint.textContent = isBatch
-        ? 'Extrae en paralelo y exporta para IDM, JDownloader o Aria2'
-        : 'Compatible con Compartir en Android';
       if (isBatch) {
         updateBatchCount();
         if (focusInput) batchInput.focus();
@@ -3500,10 +3477,10 @@
       const titleEl = document.createElement('h2');
       titleEl.id = 'batch-progress-title';
       titleEl.className = 'batch-title';
-      titleEl.textContent = `Procesando 0 / ${urls.length} enlaces...`;
+      titleEl.textContent = `0 / ${urls.length}`;
       const subEl = document.createElement('div');
       subEl.className = 'batch-sub';
-      subEl.textContent = 'Extracción en paralelo (3 simultáneos)';
+      subEl.textContent = '';
       summary.append(titleEl, subEl);
 
       const actions = document.createElement('div');
@@ -3552,9 +3529,9 @@
         progressTrack.setAttribute('aria-valuenow', String(completed));
         titleEl.textContent =
           completed < urls.length
-            ? `Procesando ${completed} / ${urls.length} enlaces...`
-            : `Lote completado: ${okCount} listos${errCount ? ` · ${errCount} con error` : ''}`;
-        subEl.textContent = `${resolvedDirectUrls.length} URL${resolvedDirectUrls.length === 1 ? '' : 's'} directa${resolvedDirectUrls.length === 1 ? '' : 's'} lista${resolvedDirectUrls.length === 1 ? '' : 's'} para copiar o exportar`;
+            ? `${completed} / ${urls.length}`
+            : `${okCount} listos${errCount ? ` · ${errCount} error` : ''}`;
+        subEl.textContent = resolvedDirectUrls.length ? `${resolvedDirectUrls.length} enlaces` : '';
         copyAllBtn.textContent = `Copiar todos (${resolvedDirectUrls.length})`;
         copyAllBtn.disabled = resolvedDirectUrls.length === 0;
         exportTxtBtn.disabled = resolvedDirectUrls.length === 0;
@@ -3688,7 +3665,7 @@
 
       batchRunning = false;
       batchRunBtn.disabled = false;
-      batchRunBtn.querySelector('.btn-label').textContent = 'Extraer lote';
+      batchRunBtn.querySelector('.btn-label').textContent = 'Extraer';
       form.classList.remove('is-loading');
     }
 
