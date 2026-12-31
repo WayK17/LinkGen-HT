@@ -228,87 +228,87 @@ def _resolve_link(link: str):
         return twitch(link)
     if host_matches(domain, "dailymotion.com", "dai.ly"):
         return dailymotion(link)
-    if "yadi.sk" in link or "disk.yandex." in link:
+    if host_matches(domain, "yadi.sk") or domain.startswith("disk.yandex."):
         return yandex_disk(link)
     if host_matches(domain, "buzzheavier.com", "bzzhr.co", "bzzhr.to"):
         return buzzheavier(link)
-    if "gdflix" in domain:
+    if host_matches(domain, "gdflix.dev", "gdflix.cfd", "gdflix.dad", "gdflix.lol", "gdflix.pro", "gdflix.top", "gdflix.zip"):
         return gdflix(link)
-    if "hubdrive" in domain:
+    if host_matches(domain, "hubdrive.space", "hubdrive.fit", "hubdrive.dad", "hubdrive.art", "hubdrive.in"):
         return hubdrive(link)
-    if "hubcloud" in domain:
+    if host_matches(domain, "hubcloud.dad", "hubcloud.art", "hubcloud.ink", "hubcloud.club", "hubcloud.lol", "hubcloud.one"):
         return hubcloud(link)
     if host_matches(domain, "sourceforge.net"):
         return sourceforge(link)
-    if "devuploads" in domain:
+    if host_matches(domain, "devuploads.com"):
         return devuploads(link)
-    if "lulacloud.com" in domain:
+    if host_matches(domain, "lulacloud.com"):
         return lulacloud(link)
-    if "uploadhaven" in domain:
+    if host_matches(domain, "uploadhaven.com"):
         return uploadhaven(link)
-    if "fuckingfast.co" in domain:
+    if host_matches(domain, "fuckingfast.co"):
         return fuckingfast_dl(link)
-    if "mediafile.cc" in domain:
+    if host_matches(domain, "mediafile.cc"):
         return mediafile(link)
-    if "mediafire.com" in domain:
+    if host_matches(domain, "mediafire.com"):
         return mediafire(link)
-    if "fireload.com" in domain:
+    if host_matches(domain, "fireload.com"):
         return fireload(link)
-    if "osdn.net" in domain:
+    if host_matches(domain, "osdn.net"):
         return osdn(link)
-    if "github.com" in domain:
+    if host_matches(domain, "github.com"):
         return github(link)
-    if "hxfile.co" in domain:
+    if host_matches(domain, "hxfile.co"):
         return hxfile(link)
-    if "1drv.ms" in domain:
+    if host_matches(domain, "1drv.ms"):
         return onedrive(link)
-    if any(x in domain for x in ("pixeldrain.com", "pixeldra.in")):
+    if host_matches(domain, "pixeldrain.com", "pixeldra.in"):
         return pixeldrain(link)
-    if "racaty" in domain:
+    if host_matches(domain, "racaty.io", "racaty.net"):
         return racaty(link)
-    if "1fichier.com" in domain:
+    if host_matches(domain, "1fichier.com"):
         return fichier(link)
-    if "solidfiles.com" in domain:
+    if host_matches(domain, "solidfiles.com"):
         return solidfiles(link)
-    if "krakenfiles.com" in domain:
+    if host_matches(domain, "krakenfiles.com"):
         return krakenfiles(link)
-    if "upload.ee" in domain:
+    if host_matches(domain, "upload.ee"):
         return uploadee(link)
-    if "gofile.io" in domain:
+    if host_matches(domain, "gofile.io"):
         return gofile(link)
-    if "send.cm" in domain:
+    if host_matches(domain, "send.cm"):
         return send_cm(link)
-    if "tmpsend.com" in domain:
+    if host_matches(domain, "tmpsend.com"):
         return tmpsend(link)
-    if "streamvid.net" in domain:
+    if host_matches(domain, "streamvid.net"):
         return streamvid(link)
-    if "shrdsk.me" in domain:
+    if host_matches(domain, "shrdsk.me"):
         return shrdsk(link)
-    if "u.pcloud.link" in domain:
+    if host_matches(domain, "u.pcloud.link"):
         return pcloud(link)
-    if "qiwi.gg" in domain:
+    if host_matches(domain, "qiwi.gg"):
         return qiwi(link)
-    if "mp4upload.com" in domain:
+    if host_matches(domain, "mp4upload.com"):
         return mp4upload(link)
-    if "berkasdrive.com" in domain:
+    if host_matches(domain, "berkasdrive.com"):
         return berkasdrive(link)
-    if "swisstransfer.com" in domain:
+    if host_matches(domain, "swisstransfer.com"):
         return swisstransfer(link)
-    if any(x in domain for x in ("akmfiles.com", "akmfls.xyz")):
+    if host_matches(domain, "akmfiles.com", "akmfls.xyz"):
         return akmfiles(link)
-    if any(x in domain for x in DOOD_DOMAINS):
+    if host_matches(domain, *DOOD_DOMAINS):
         return doods(link)
-    if any(x in domain for x in STREAMTAPE_DOMAINS):
+    if host_matches(domain, *STREAMTAPE_DOMAINS):
         return streamtape(link)
-    if any(x in domain for x in ("wetransfer.com", "we.tl")):
+    if host_matches(domain, "wetransfer.com", "we.tl"):
         return wetransfer(link)
-    if any(x in domain for x in TERABOX_DOMAINS):
+    if host_matches(domain, *TERABOX_DOMAINS):
         return terabox(link)
-    if any(x in domain for x in FILELIONS_STREAMWISH_DOMAINS):
+    if host_matches(domain, *FILELIONS_STREAMWISH_DOMAINS):
         return filelions_and_streamwish(link)
-    if any(x in domain for x in ("streamhub.ink", "streamhub.to")):
+    if host_matches(domain, "streamhub.ink", "streamhub.to"):
         return streamhub(link)
-    if any(x in domain for x in ("linkbox.to", "lbx.to", "teltobx.net", "telbx.net", "linkbox.cloud")):
+    if host_matches(domain, "linkbox.to", "lbx.to", "teltobx.net", "telbx.net", "linkbox.cloud"):
         return linkBox(link)
     if is_share_link(link):
         if "gdtot" in domain:

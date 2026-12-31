@@ -6,7 +6,7 @@ from re import IGNORECASE, findall, search, sub
 from requests import Session
 
 from ..exceptions import DirectDownloadLinkException
-from ..security import clean_filename
+from ..security import clean_filename, read_bounded_text, safe_get
 from .ytdlp import ytdlp_extract
 
 
@@ -106,10 +106,15 @@ def pinterest(url: str):
 
     try:
         with Session() as session:
-            resp = session.get(url, headers=headers, timeout=12, allow_redirects=True)
+            resp = safe_get(session, url, headers=headers, timeout=(5, 12))
             if resp.status_code == 200:
-                if parsed := extract_pinterest_from_html(resp.text):
+                html_text = read_bounded_text(resp)
+                if parsed := extract_pinterest_from_html(html_text):
                     return parsed
+            else:
+                resp.close()
+    except DirectDownloadLinkException:
+        raise
     except Exception:
         pass
 

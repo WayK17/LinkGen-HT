@@ -4,6 +4,7 @@ import http.server
 import os
 import sys
 import threading
+from re import match as re_match
 from urllib.parse import parse_qs, quote, urlparse
 
 from requests import Session
@@ -14,7 +15,7 @@ if ROOT_DIR not in sys.path:
 
 from api.generate import handler as api_handler  # noqa: E402
 from nesslink import DirectDownloadLinkException, direct_link_generator  # noqa: E402
-from nesslink.security import validate_public_url  # noqa: E402
+from nesslink.security import RateLimiter, safe_get, validate_public_url  # noqa: E402
 from nesslink.status import get_engine_status  # noqa: E402
 from nesslink.stream_token import attach_stream_urls, verify_stream_token  # noqa: E402
 
@@ -31,7 +32,21 @@ ALLOWED_STATIC_PATHS = frozenset(
 )
 
 _MAX_CONCURRENT_EXTRACTIONS = int(os.environ.get("MAX_CONCURRENT_EXTRACTIONS", "16"))
+_MAX_CONCURRENT_STREAMS = int(os.environ.get("MAX_CONCURRENT_STREAMS", "12"))
 _EXTRACTION_SEMAPHORE = threading.BoundedSemaphore(_MAX_CONCURRENT_EXTRACTIONS)
+_STREAM_SEMAPHORE = threading.BoundedSemaphore(_MAX_CONCURRENT_STREAMS)
+_GENERATE_LIMITER = RateLimiter(
+    max_requests=int(os.environ.get("RATE_LIMIT_PER_MIN", "30")),
+    window_seconds=60,
+)
+_RANGE_RE = r"^bytes=\d*-\d*$"
+_CSP_HEADER = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; "
+    "media-src 'self' https: blob:; connect-src 'self' https:; manifest-src 'self'; "
+    "worker-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+)
 
 
 class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
@@ -52,11 +67,17 @@ class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Content-Security-Policy", _CSP_HEADER)
         super().end_headers()
 
     def list_directory(self, path):
         self.send_error(404, "Not Found")
         return None
+
+    def _client_ip(self) -> str:
+        xff = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        return xff or (self.client_address[0] if self.client_address else "unknown")
 
     def do_OPTIONS(self):
         api_handler.do_OPTIONS(self)
@@ -109,17 +130,18 @@ class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
                 "Chrome/131.0.0.0 Safari/537.36"
             )
         }
-        if rng := self.headers.get("Range"):
+        rng = (self.headers.get("Range") or "").strip()
+        if rng and re_match(_RANGE_RE, rng):
             req_headers["Range"] = rng
 
         try:
             with Session() as session:
-                with session.get(
+                with safe_get(
+                    session,
                     target_url,
+                    max_redirects=5,
                     headers=req_headers,
-                    stream=True,
-                    timeout=(10, 60),
-                    allow_redirects=True,
+                    timeout=(8, 60),
                 ) as upstream:
                     self.send_response(upstream.status_code)
                     ct = upstream.headers.get("Content-Type") or "application/octet-stream"
@@ -138,6 +160,8 @@ class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
                     for chunk in upstream.iter_content(chunk_size=65536):
                         if chunk:
                             self.wfile.write(chunk)
+        except DirectDownloadLinkException as e:
+            self.send_json_response({"error": str(e)}, 403)
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as e:
@@ -146,6 +170,12 @@ class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/generate":
+            if not _GENERATE_LIMITER.allow(self._client_ip()):
+                self.send_json_response(
+                    {"error": "Demasiadas solicitudes desde tu IP. Espera un minuto."},
+                    429,
+                )
+                return
             if not _EXTRACTION_SEMAPHORE.acquire(blocking=False):
                 self.send_json_response(
                     {"error": "Servidor ocupado, intenta de nuevo en unos segundos."},
@@ -158,7 +188,16 @@ class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
                 _EXTRACTION_SEMAPHORE.release()
             return
         if path == "/api/stream":
-            self._handle_stream()
+            if not _STREAM_SEMAPHORE.acquire(blocking=False):
+                self.send_json_response(
+                    {"error": "Demasiadas descargas simultáneas. Intenta en unos segundos."},
+                    429,
+                )
+                return
+            try:
+                self._handle_stream()
+            finally:
+                _STREAM_SEMAPHORE.release()
             return
         if path == "/api/status":
             self.send_json_response(get_engine_status(), 200)
@@ -176,6 +215,12 @@ class NessLinkHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
+    if not os.environ.get("STREAM_SECRET"):
+        print(
+            "[NESS Link] WARNING: STREAM_SECRET is not set; using ephemeral per-process secret.",
+            file=sys.stderr,
+            flush=True,
+        )
     host = os.environ.get("HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", "8080"))
     server = http.server.ThreadingHTTPServer((host, port), NessLinkHandler)

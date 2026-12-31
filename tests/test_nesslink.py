@@ -39,7 +39,7 @@ from nesslink.extractors.tiktok import build_tiktok_response
 from nesslink.extractors.twitch import build_twitch_clip_response, extract_twitch_clip_slug
 from nesslink.extractors.twitter import build_fxtwitter_response, build_vxtwitter_response
 from nesslink.extractors.ytdlp import build_format_choices, format_ytdlp_error
-from nesslink.security import clean_filename, host_matches, validate_public_url
+from nesslink.security import RateLimiter, clean_filename, host_matches, validate_public_url
 from nesslink.shorteners import is_shortener_domain
 from nesslink.status import get_engine_status
 from nesslink.stream_token import attach_stream_urls, sign_stream_token, verify_stream_token
@@ -204,6 +204,23 @@ class TestSecurity(unittest.TestCase):
         self.assertNotIn("/", out)
         self.assertNotIn("\n", out)
         self.assertLessEqual(len(out), 94)
+
+    def test_rate_limiter_enforces_per_ip_cap(self):
+        rl = RateLimiter(max_requests=3, window_seconds=60)
+        self.assertTrue(rl.allow("1.2.3.4"))
+        self.assertTrue(rl.allow("1.2.3.4"))
+        self.assertTrue(rl.allow("1.2.3.4"))
+        self.assertFalse(rl.allow("1.2.3.4"))
+        self.assertTrue(rl.allow("5.6.7.8"))
+
+    def test_cache_skips_password_urls(self):
+        clear_cache()
+        set_cached("https://example.com/file::secret123", {"url": "https://cdn.example.com/x"}, ttl=60)
+        self.assertIsNone(get_cached("https://example.com/file::secret123"))
+
+    def test_validate_public_url_fails_closed_on_unresolvable_host(self):
+        with self.assertRaises(DirectDownloadLinkException):
+            validate_public_url("https://nonexistent-host-xyz-12345.invalid/file")
 
 
 class TestTikTokBuilder(unittest.TestCase):

@@ -1,6 +1,7 @@
-"""Thread-safe in-memory TTL cache for extracted links."""
+"""Thread-safe in-memory TTL cache for extracted links (hashed keys, skips passwords)."""
 
 import copy
+import hashlib
 import threading
 import time
 from collections import OrderedDict
@@ -12,13 +13,16 @@ _LOCK = threading.Lock()
 _STORE: OrderedDict[str, tuple[float, object]] = OrderedDict()
 
 
-def _normalize_key(url: str) -> str:
-    return (url or "").strip()
+def _hash_key(url: str) -> str:
+    normalized = (url or "").strip()
+    if not normalized or "::" in normalized:
+        return ""
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
 def get_cached(url: str):
     """Return a deep copy of the cached result if still valid, else None."""
-    key = _normalize_key(url)
+    key = _hash_key(url)
     if not key:
         return None
     now = time.monotonic()
@@ -35,8 +39,8 @@ def get_cached(url: str):
 
 
 def set_cached(url: str, value, ttl: int = DEFAULT_TTL_SECONDS) -> None:
-    """Store a deep copy of `value` with TTL expiration."""
-    key = _normalize_key(url)
+    """Store a deep copy of `value` with TTL expiration (never caches password URLs)."""
+    key = _hash_key(url)
     if not key or value is None:
         return
     expires_at = time.monotonic() + max(1, int(ttl))

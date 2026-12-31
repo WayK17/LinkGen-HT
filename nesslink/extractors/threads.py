@@ -9,7 +9,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 from requests import Session
 
 from ..exceptions import DirectDownloadLinkException
-from ..security import clean_filename, host_matches
+from ..security import clean_filename, host_matches, read_bounded_text, safe_get
 from .ytdlp import ytdlp_extract
 
 _THREADS_HOSTS = ("threads.com", "threads.net")
@@ -76,16 +76,18 @@ def _clean_media_url(value, base_url: str) -> str | None:
     return absolute
 
 
-def _walk_dicts(value):
+def _walk_dicts(value, max_nodes: int = 5000):
     stack = [value]
-    while stack:
+    seen = 0
+    while stack and seen < max_nodes:
         cur = stack.pop()
+        seen += 1
         if isinstance(cur, dict):
             yield cur
             stack.extend(cur.values())
         elif isinstance(cur, list):
             stack.extend(cur)
-        elif isinstance(cur, str) and cur.lstrip().startswith(("{", "[")):
+        elif isinstance(cur, str) and len(cur) <= 500_000 and cur.lstrip().startswith(("{", "[")):
             try:
                 stack.append(json.loads(cur))
             except (json.JSONDecodeError, RecursionError):
@@ -287,11 +289,17 @@ def threads(url: str):
 
     try:
         with Session() as session:
-            resp = session.get(page_url, headers=headers, timeout=12, allow_redirects=True)
+            resp = safe_get(session, page_url, headers=headers, timeout=(5, 12))
             if resp.status_code == 200:
-                final_id = target_id or _post_id_from_path(urlsplit(resp.url).path)
-                if result := extract_threads_from_html(resp.text, final_id, resp.url):
+                final_url = resp.url
+                html_text = read_bounded_text(resp)
+                final_id = target_id or _post_id_from_path(urlsplit(final_url).path)
+                if result := extract_threads_from_html(html_text, final_id, final_url):
                     return result
+            else:
+                resp.close()
+    except DirectDownloadLinkException:
+        raise
     except Exception:
         pass
 

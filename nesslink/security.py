@@ -1,14 +1,18 @@
-"""Shared URL validation (SSRF guard), domain matching, and filename sanitization."""
+"""Shared URL validation (SSRF guard), safe HTTP fetch, rate limiting, domain matching, and filename sanitization."""
 
 import ipaddress
 import socket
+import threading
+import time
 import unicodedata
+from collections import deque
 from re import sub as re_sub
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 from .exceptions import DirectDownloadLinkException
 
 MAX_URL_LENGTH = 2048
+MAX_HTML_BYTES = 2 * 1024 * 1024  # 2 MB cap for HTML/JSON scraping responses
 
 _BLOCKED_HOSTNAMES = frozenset(
     {
@@ -53,12 +57,12 @@ def _is_public_ip(ip_str: str) -> bool:
 
 
 def validate_public_url(url: str) -> str:
-    """Validate that `url` is a public http(s) URL (blocks SSRF to internal/private hosts)."""
+    """Validate that `url` is a public http(s) URL (fail-closed SSRF protection)."""
     if not url or len(url) > MAX_URL_LENGTH:
         raise DirectDownloadLinkException("ERROR: URL inválida o demasiado larga.")
 
-    # Strip optional ::password suffix before parsing host/port
-    raw_url = url.split("::", 1)[0].strip()
+    # Strip optional ::password suffix consistently (last :: if present)
+    raw_url = url.rsplit("::", 1)[0].strip() if "::" in url else url.strip()
     parsed = urlparse(raw_url)
     if parsed.scheme not in ("http", "https"):
         raise DirectDownloadLinkException(
@@ -95,12 +99,16 @@ def validate_public_url(url: str) -> str:
     except ValueError:
         pass
 
-    # Resolve DNS and ensure every returned address is globally routable
+    # Fail closed on DNS errors or private/non-global resolved IPs
     try:
         infos = socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
-    except socket.gaierror:
-        # Let downstream extractor handle unreachable / nonexistent domains cleanly
-        return host
+    except socket.gaierror as e:
+        raise DirectDownloadLinkException(
+            "ERROR: No se pudo resolver el dominio del enlace."
+        ) from e
+
+    if not infos:
+        raise DirectDownloadLinkException("ERROR: Dominio sin direcciones válidas.")
 
     for info in infos:
         ip_str = info[4][0]
@@ -110,6 +118,78 @@ def validate_public_url(url: str) -> str:
             )
 
     return host
+
+
+def safe_get(session, url: str, max_redirects: int = 5, timeout=(5, 12), **kwargs):
+    """Perform a GET validating every redirect hop against SSRF (returns open streamed Response)."""
+    current = url
+    kwargs.pop("allow_redirects", None)
+    kwargs.setdefault("stream", True)
+
+    for _ in range(max_redirects + 1):
+        validate_public_url(current)
+        resp = session.get(current, allow_redirects=False, timeout=timeout, **kwargs)
+        if resp.status_code in (301, 302, 303, 307, 308):
+            loc = (resp.headers.get("Location") or "").strip()
+            resp.close()
+            if not loc:
+                return resp
+            current = urljoin(current, loc)
+            continue
+        return resp
+
+    raise DirectDownloadLinkException("ERROR: Demasiadas redirecciones en el enlace.")
+
+
+def read_bounded_text(resp, max_bytes: int = MAX_HTML_BYTES) -> str:
+    """Read at most `max_bytes` from a streamed requests.Response to prevent OOM DoS."""
+    chunks = []
+    total = 0
+    try:
+        for chunk in resp.iter_content(chunk_size=16384):
+            if not chunk:
+                continue
+            total += len(chunk)
+            if total > max_bytes:
+                chunks.append(chunk[: max_bytes - (total - len(chunk))])
+                break
+            chunks.append(chunk)
+    finally:
+        resp.close()
+    raw = b"".join(chunks)
+    enc = resp.encoding or "utf-8"
+    return raw.decode(enc, errors="replace")
+
+
+class RateLimiter:
+    """Thread-safe per-IP sliding-window rate limiter."""
+
+    def __init__(self, max_requests: int = 25, window_seconds: int = 60, max_keys: int = 4096):
+        self.max_requests = max(1, int(max_requests))
+        self.window_seconds = max(1, int(window_seconds))
+        self.max_keys = max_keys
+        self._lock = threading.Lock()
+        self._buckets: dict[str, deque[float]] = {}
+
+    def allow(self, key: str) -> bool:
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            if len(self._buckets) > self.max_keys:
+                # Evict stale keys
+                stale = [k for k, dq in self._buckets.items() if not dq or dq[-1] < cutoff]
+                for k in stale:
+                    self._buckets.pop(k, None)
+            dq = self._buckets.get(key)
+            if dq is None:
+                dq = deque()
+                self._buckets[key] = dq
+            while dq and dq[0] <= cutoff:
+                dq.popleft()
+            if len(dq) >= self.max_requests:
+                return False
+            dq.append(now)
+            return True
 
 
 def clean_filename(title: str, fallback: str = "archivo", ext: str = "mp4", max_len: int = 90) -> str:
