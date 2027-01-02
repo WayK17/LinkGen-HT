@@ -36,6 +36,7 @@ from nesslink.extractors.reddit import build_reddit_json_response
 from nesslink.extractors.telegram import extract_telegram_from_html
 from nesslink.extractors.threads import extract_threads_from_html
 from nesslink.extractors.tiktok import build_tiktok_response
+from nesslink.extractors.transferit import decrypt_mega_attr
 from nesslink.extractors.twitch import build_twitch_clip_response, extract_twitch_clip_slug
 from nesslink.extractors.twitter import build_fxtwitter_response, build_vxtwitter_response
 from nesslink.extractors.ytdlp import build_format_choices, format_ytdlp_error
@@ -688,6 +689,13 @@ class TestCacheStreamAndNewExtractors(unittest.TestCase):
         r3 = build_pixiv_response(ug_body, ugoira_meta={"originalSrc": "https://i.pximg.net/img-zip-ugoira/100000000_ugoira1920x1080.zip"})
         self.assertTrue(r3["url"].endswith(".zip"))
         self.assertTrue(r3["url"].startswith("https://i.pixiv.re/"))
+
+    def test_transferit_decrypts_real_filename(self):
+        attr = decrypt_mega_attr(
+            "mjc4SAwyrCftYp01hfJZtMJ_Cao_sPj-SZYrCYD4YiXWGflFd_gW72hvSpOPG58UmY2yCq6rB0UxLz9OpQeh6AKNWvLoBE_pd56pfUI5eV9bcXZcUQZrWTy-SwEvA_OC",
+            "zpuCHC8_JPZkIuP7jAM2N8fJxzzW-ysgTbW_uXzEVgM",
+        )
+        self.assertEqual(attr.get("n"), "Beast.Games.S03E06.2026.WEB-DL.1080p.mkv")
 
 
 class TestEngineStatusAndServer(unittest.TestCase):
